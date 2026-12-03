@@ -1060,7 +1060,7 @@ export function analyzePeripheralCoverage(svg: string): { total: number; left: n
 /**
  * How the animated background is produced:
  *  - auto      the model draws an SVG; if it is too sparse, a neutral motif is added at the edges (default)
- *  - generate  the model draws the whole SVG (best with strong models); only an unusable drawing falls back to a motif
+ *  - generate  the model draws the whole SVG (best with strong models); sparse sides are completed with a motif
  *  - motif     the model only PICKS a motif family, the built-in generator draws it (fast, robust for small models)
  */
 type BackdropMode = "auto" | "generate" | "motif";
@@ -1233,16 +1233,22 @@ async function generateBackdropSvg(prompt: string, backdropBrief: string, accent
     log("SvgArtist", `LLM backdrop failed: ${(err as Error).message}`);
   }
 
+  return finishBackdropSvg(svg, accent, secondary, motif, seed, mode);
+}
+
+export function finishBackdropSvg(svg: string, accent: string, secondary: string, motif: BackdropMotif | null, seed: string, mode: BackdropMode): string {
   if (svg) {
     // Normalize root: canonical viewBox + xmlns + full-canvas sizing.
     svg = svg.replace(/<svg\b[^>]*>/i, '<svg viewBox="0 0 1280 720" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">');
     const cov = analyzePeripheralCoverage(svg);
     const peripheral = cov.left + cov.right + cov.top;
-    if (mode === "generate" && cov.total >= 8) {
+    // Keep sparse model art when both margins are represented. Count only side
+    // anchors for the share so a top corner cannot count twice.
+    if (mode === "generate" && cov.total >= 8 && cov.left >= 2 && cov.right >= 2 && (cov.left + cov.right) >= cov.total / 4) {
       log("SvgArtist", `Model-drawn backdrop kept as is (primitives=${cov.total}).`);
       return svg;
     }
-    if (cov.total >= 24 && cov.left >= 6 && cov.right >= 6 && peripheral >= 24) {
+    if (mode === "auto" && cov.total >= 24 && cov.left >= 6 && cov.right >= 6 && peripheral >= 24) {
       log("SvgArtist", `Backdrop validated (primitives=${cov.total}, L/R/T=${cov.left}/${cov.right}/${cov.top}).`);
       return svg;
     }
