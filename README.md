@@ -98,7 +98,7 @@ Already running app? Use `--url http://localhost:3000` instead of `--file`. Free
 | `--format` | `demo` (default) | Walkthrough: browser window on an **animated backdrop** (strokes flicker, light sweeps travel through the artwork), badge + subtitle per scene. |
 | | `promo` | Corporate-ad look: clean gradient, floating tilted window, camera pushes toward the real action, a **zoomed call-out cropped from the recording**, word-by-word captions, logo end card. |
 | `--backdrop` (demo) | `auto` (default for cloud models) | Model draws an SVG; if it is too sparse, a neutral motif fills the edges. |
-| | `generate` | The model draws everything. Best with strong models. |
+| | `generate` | Keeps the model drawing and adds a neutral motif if the visible side margins are sparse. |
 | | `motif` (default for local models) | The model only *picks* a motif family (circuit, lattice, waves, skyline, constellation); the built-in generator draws it. Fast, ideal for small models. |
 | `--quality` | `480` … `2160` | Output height in px (default 720). The browser is captured at a matching real device scale factor, so higher is sharper, and slower. |
 

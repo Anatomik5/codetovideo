@@ -1,4 +1,6 @@
 // Unit tests for the pure helpers of the pipeline. Run with `npm test` (no browser, no LLM, no network needed).
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -10,6 +12,7 @@ import {
   normalizeMotif,
   buildPeripheralFrameSvg,
   analyzePeripheralCoverage,
+  finishBackdropSvg,
   extractValidSvg,
   parseJsonLoose,
   repairJson,
@@ -273,4 +276,18 @@ test("dropNoOpEditFields drops an echo of every global field so it cannot trigge
     [cleaned.accentColor, cleaned.secondaryColor, cleaned.bgStart, cleaned.bgEnd, cleaned.videoTitle, cleaned.introLine, cleaned.outroLine],
     [undefined, undefined, undefined, undefined, undefined, undefined, undefined],
   );
+});
+
+test("generate completes the centered e2b drawing and preserves the e4b margins", () => {
+  for (const model of ["e2b", "e4b"]) {
+    const path = join(__dirname, "../docs/benchmarks/2026-11-gemma4-vs-qwen", `gemma4_${model}.plan.json`);
+    const svg = JSON.parse(readFileSync(path, "utf8")).artDirection.backdropSvg as string;
+    const result = finishBackdropSvg(svg, "#0ff", "#f0f", "waves", "seed", "generate");
+    if (model === "e2b") {
+      assert.ok(result.startsWith(svg.slice(0, svg.lastIndexOf("</svg>"))));
+      assert.match(result, /<g id="peripheral-frame">/);
+    } else {
+      assert.equal(result, svg);
+    }
+  }
 });
