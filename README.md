@@ -182,7 +182,7 @@ Short version: `qwen3.5:4b` or `gemma4:e2b` with `--backdrop motif` for speed an
 - **Slow on CPU.** A ~75 s video at 720p takes a few minutes to render; 1080p and above take much longer.
 - **Remotion's license is not plain MIT.** Companies above a small size need a paid license. See [THIRD_PARTY.md](THIRD_PARTY.md). "Free" here means *no per-use fees*, not "no license terms anywhere".
 - **Quality bar of the output** is "decent first cut", not a replacement for a human editor.
-- **Tests:** 25 unit tests (helpers, subtitles, scene planning, partial-render planning, scene editing) plus a type check (`npm run check`). No automated end-to-end tests and no hosted CI yet.
+- **Tests:** 26 unit tests (helpers, backdrops, subtitles, scene planning, partial-render planning, scene editing) plus a type check (`npm run check`). No automated end-to-end tests and no hosted CI yet.
 - **No audio / narration.** Out of scope for now.
 
 If any of this bites you, [open a run report](https://github.com/Anatomik5/codetovideo/issues/new?template=run_report.yml): that is exactly the feedback the project needs.
@@ -196,7 +196,7 @@ I built CTV alone because I was annoyed, and it has outgrown what one person on 
 - 🙋 Try **bigger / other models** (Gemini, OpenRouter, Groq, local 7B-14B) and tell us what changes.
 - 🙋 Improve **scene planning prompts** and **caption quality** for small models.
 - 🙋 More promo templates, vertical (9:16) formats ([#3](https://github.com/Anatomik5/codetovideo/issues/3)), installers ([#5](https://github.com/Anatomik5/codetovideo/issues/5)), Docker image.
-- 🙋 Small, well-scoped tasks: background edge check ([#13](https://github.com/Anatomik5/codetovideo/issues/13)), tests for scene editing ([#14](https://github.com/Anatomik5/codetovideo/issues/14)), runtimes without an OpenAI-compatible API ([#15](https://github.com/Anatomik5/codetovideo/issues/15)), predictable pacing ([#16](https://github.com/Anatomik5/codetovideo/issues/16)).
+- 🙋 Small, well-scoped tasks: runtimes without an OpenAI-compatible API ([#15](https://github.com/Anatomik5/codetovideo/issues/15)), predictable pacing ([#16](https://github.com/Anatomik5/codetovideo/issues/16)).
 - Design discussion: a **free local TTS** option and an alternative renderer without Remotion's license constraint.
 
 The full list with context is in [ROADMAP.md](ROADMAP.md); ground rules are in [CONTRIBUTING.md](CONTRIBUTING.md). Small PRs and honest bug reports are equally welcome. ⭐ A star helps others find the project.
@@ -247,7 +247,7 @@ Translations: [Русский](docs/ru/README.md) *(community-style translation,
 
 ## Thanks
 
-- [Dathinel](https://github.com/Dathinel): the first outside contribution, the subtitle exporter (#7) and WebVTT with readable, timed cues (#10). The desktop app's **Export subtitles** button and the per-session `final.srt` / `final.vtt` build on it.
+- [Dathinel](https://github.com/Dathinel): the first outside contribution, the subtitle exporter (#7) and WebVTT with readable, timed cues (#10), then the fix that completes sparse side margins in generated backdrops (#18). The desktop app's **Export subtitles** button and the per-session `final.srt` / `final.vtt` build on it.
 - [TONstories](https://github.com/TONstories): tests for scene planning and partial-render planning (#12), and the first run on macOS.
 - [avaldivieso-meraki](https://github.com/avaldivieso-meraki): tests for scene editing (#17), and the first run on Linux.
 

@@ -10,6 +10,8 @@ All notable changes. Format loosely follows [Keep a Changelog](https://keepachan
 - Unit tests for scene planning and partial-render planning; the planner's video probes can be injected in tests (thanks TONstories, #12).
 - Unit tests for scene editing: scene lookup, edit-patch cleanup and the no-op filter (thanks avaldivieso-meraki, #17).
 - Scene edits now cut over-long titles and captions at a word boundary, like the first plan does.
+- `--backdrop generate` keeps the model's drawing and adds a neutral motif when the visible side margins are sparse (thanks Dathinel, #18).
+- Security: updated the development dependency `cross-spawn` to 7.1.2 (Windows command and argument injection advisories).
 
 ## [0.2.0] - first public release
 

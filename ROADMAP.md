@@ -6,7 +6,6 @@ CTV works end to end on the author's machine, with a small local model, on one r
 
 - 🙋 **Only tested on Windows 11.** The unit tests pass on macOS and Linux (contributor runs, #12 and #17), but the full pipeline (browser, recording, rendering, desktop app) has not been run on macOS or Linux yet. Reports welcome ([#1](https://github.com/Anatomik5/codetovideo/issues/1)).
 - 🙋 **Only a handful of apps tried.** One real Next.js + FastAPI wizard and the bundled `hello-wizard`. Logins, multi-tab apps, drag-and-drop, canvas apps, iframes and shadow DOM are likely to defeat the agent. It stops with a `stopReason` instead of looping, but that is not the same as working.
-- 🙋 **Background drawings that miss the edges** are accepted in `--backdrop generate` mode ([#13](https://github.com/Anatomik5/codetovideo/issues/13)).
 - **Pacing varies a lot between models** when the prompt does not ask for one ([#16](https://github.com/Anatomik5/codetovideo/issues/16)).
 - 🙋 **Small-model quality.** A 4B model produces serviceable plans but often generic captions, a mediocre scene split and sparse background drawings. Prompts and validators could be much better.
 - **Button-role detection costs LLM latency** (cached per label; the first screen is classified in an unrecorded warm-up pass). A faster or non-LLM signal would help, as long as it stays language-free.
