@@ -1,12 +1,14 @@
 // Unit tests for the pure helpers of the pipeline. Run with `npm test` (no browser, no LLM, no network needed).
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { delimiter, join } from "node:path";
+import { tmpdir } from "node:os";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { outputAspect, videoSize } from "../src/video-size";
 import {
   tokenizeCommand,
   resolveDirectLaunch,
+  systemNpm,
   isSafeLaunchCommand,
   normalizeQuality,
   qualityWidth,
@@ -36,6 +38,22 @@ test("resolveDirectLaunch refuses shell syntax and runs node/npm directly", () =
   const direct = resolveDirectLaunch("node server.js");
   assert.ok(direct);
   assert.equal(direct!.args[0], "server.js");
+});
+
+test("npm and npx use absolute host paths without shell wrappers", t => {
+  const dir = mkdtempSync(join(tmpdir(), "ctv host "));
+  t.after(() => rmSync(dir, {recursive:true, force:true}));
+  const bin = join(dir, "node_modules", "npm", "bin");
+  mkdirSync(bin, {recursive:true});
+  const search = [".", "", join(dir, "missing"), dir].join(delimiter);
+  for (const tool of ["npm", "npx"] as const) {
+    const cli = join(bin, tool + "-cli.js");
+    writeFileSync(cli, "");
+    writeFileSync(join(dir, tool), "", {mode:0o755});
+    assert.deepEqual(systemNpm(tool, search, true), {file:process.execPath, args:[cli]});
+    assert.deepEqual(systemNpm(tool, search, false), {file:join(dir, tool), args:[]});
+    assert.throws(() => systemNpm(tool, "."), /PATH/);
+  }
 });
 
 test("isSafeLaunchCommand allows dev runtimes and blocks everything else", () => {
