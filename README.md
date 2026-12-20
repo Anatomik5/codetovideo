@@ -307,6 +307,7 @@ Translations: [Русский](docs/ru/README.md) *(community-style translation,
 - [Dathinel](https://github.com/Dathinel): the first outside contribution, the subtitle exporter (#7) and WebVTT with readable, timed cues (#10), then the fix that completes sparse side margins in generated backdrops (#18). The desktop app's **Export subtitles** button and the per-session `final.srt` / `final.vtt` build on it.
 - [TONstories](https://github.com/TONstories): tests for scene planning and partial-render planning (#12), and the first run on macOS.
 - [avaldivieso-meraki](https://github.com/avaldivieso-meraki): tests for scene editing (#17), and the first run on Linux.
+- [Mohammed Zaid (@mdzaid2808)](https://github.com/mdzaid2808) made promo callout labels fit the available space and verified the fix across all three aspect ratios ([#38](https://github.com/Anatomik5/codetovideo/pull/38)).
 
 ## License
 
