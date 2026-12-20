@@ -4,14 +4,14 @@
 
 # CTV · CodeToVideo
 
-**Point it at any web app, write one sentence, get a demo or promo video. The AI directs; a real program records. Local recording with optional English and Russian narration.**
+**Turn a real web app into a demo or promo video.** Describe the workflow, and CTV records it in a browser, adds captions and exports an MP4. Choose a local English or Russian voice, or keep the video silent.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 ![Status: alpha](https://img.shields.io/badge/status-alpha-orange)
 ![Node 22.22.2](https://img.shields.io/badge/node-22.22.2-339933)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
-[Quick start](#quick-start) · [Formats](#formats-backgrounds-quality) · [How it works](#how-it-works) · [Honest status](#honest-status) · [**Help wanted**](#help-wanted) · [Manual](docs/MANUAL.md)
+[Quick start](#quick-start) · [Voice-over](#voice-over) · [Desktop packages](#desktop-packages) · [CLI](#cli-reference) · [Limitations](#honest-status) · [Русский](docs/ru/README.md)
 
 <a href="docs/demo.mp4"><img src="docs/demo.gif" alt="Demo made by CTV with a 4B local model (click to play the full video)" width="640"></a>
 
@@ -39,7 +39,9 @@ You bring **any OpenAI-compatible LLM**: a free API key, or a small model on you
 
 ## What you get
 
-- **One prompt, one `.mp4`.** Say the language in the prompt ("in English", "на русском", "auf Deutsch") and titles/captions follow.
+- **One prompt, one MP4.** Describe the actions to show, the tone and the pace.
+- **Optional local narration.** Preview four [Silero voices](#voice-over) across English and Russian. Switch voices without recording again.
+
 - **Two formats:** a *demo* walkthrough and a *corporate-promo* look with camera moves and call-outs. [Details](#formats-backgrounds-quality).
 - **480p to 4K**, genuinely sharper at higher settings.
 - **Runs entirely on your machine, even in a closed environment.** After initial setup, use a local model with a local app for offline generation: no cloud, no telemetry, no stock/TTS/image APIs. Demo and promo videos of an internal or private app are fine to make offline, even on a small model.
@@ -52,41 +54,37 @@ You bring **any OpenAI-compatible LLM**: a free API key, or a small model on you
 
 ## Quick start
 
-### Desktop packages
-
-If you have a desktop build, run the Windows installer, drag the macOS app from the DMG into Applications, or make the Linux AppImage executable and run it. These early builds are unsigned. Voice controls have been exercised on Windows x64 and Ubuntu x64 under WSL. macOS still needs native verification.
-
-The package includes Node.js, npm, Chromium, FFmpeg and the renderer. Choose a local Ollama model or configure an OpenAI-compatible endpoint in the app. A project you launch still needs its own dependencies and runtime. You can also enter the URL of a running web app.
-
-Installed builds keep sessions under Electron's user data folder in `out/sessions` (on Windows, `%APPDATA%\CodeToVideo\out\sessions`). Source builds keep sessions in the repository. See [building and testing packages](docs/desktop-build.md).
-
 ### Run from source
 
-Requirements: **Node.js 22.22.2+**. For the free local route, install [Ollama](https://ollama.com).
+There are no published installers yet. To try CTV now, use Git, Node.js and [Ollama](https://ollama.com). The bundled npm supports **Node.js 22.22.2 or later in 22.x, 24.15.0 or later in 24.x, or 26 and newer**. For a cloud provider, skip the Ollama step and enter your OpenAI-compatible endpoint in the app.
 
 ```bash
 git clone https://github.com/Anatomik5/codetovideo.git
 cd codetovideo
-npm install          # also downloads Chromium for Playwright
+npm ci
 ollama pull qwen3.5:4b
-npm run app          # opens the desktop app
+npm run app
 ```
 
-Windows: double-click `start-app.vbs` (no console window; installs on first run). macOS / Linux: `./start-app.sh` *(unverified, please report)*.
+The first install downloads Chromium. For later launches, use `npm run app`, double-click `start-app.vbs` on Windows, or run `./start-app.sh` on macOS and Linux.
 
-In the app: choose **Ollama (local, free)**, model `qwen3.5:4b`, leave the key empty. You do not need to start Ollama yourself.
+### Record your first video
 
-### Try it without a project of your own
+1. Under **Model**, select **Ollama (local, free)** and `qwen3.5:4b`. Leave the API key empty.
+2. In **Source**, choose [server.js](examples/hello-wizard/server.js) from the bundled example. Click **Add files** and select [sample.csv](examples/hello-wizard/sample.csv).
+3. Leave **Voice-over** off for a silent walkthrough, or [choose a voice](#voice-over).
+4. Enter *Show how to upload the spreadsheet, check the results and export the report.* Click **Generate video**.
+5. Watch the result in **Output**. Click **Show in folder** to find the MP4 or **Export subtitles** to save SRT or WebVTT.
 
-The repo ships a tiny three-step example app:
+To record your own app, enter its URL or select its project folder or launch file. Install the target project's dependencies first. Use a demo environment because CTV clicks controls and submits forms.
 
-```bash
-npx ts-node scripts/demo-pipeline.ts \
-  --file examples/hello-wizard/server.js \
-  --upload examples/hello-wizard/sample.csv \
-  --model "qwen3.5:4b" --base-url "http://localhost:11434/v1" \
-  --prompt "Show the full workflow from upload to export, in English"
+### Run the same example from the CLI
+
+```sh
+npx ts-node scripts/demo-pipeline.ts --file examples/hello-wizard/server.js --upload examples/hello-wizard/sample.csv --model qwen3.5:4b --base-url http://localhost:11434/v1 --prompt "Show the full workflow from upload to export, in English"
 ```
+
+The CLI saves a silent MP4 by default. See [standalone narration](docs/narration.md#standalone-cli) to add speech to a rendered session.
 
 ### Your own app
 
@@ -101,6 +99,37 @@ npx ts-node scripts/demo-pipeline.ts \
 
 Already running app? Use `--url http://localhost:3000` instead of `--file`. Free cloud keys work too (Gemini, OpenRouter, Groq, ...); put them in `.env` (see [`.env.example`](.env.example)) or pass `--api-key`.
 
+## Voice-over
+
+Both demo and promo videos support the same four desktop voices. **Off** is the default.
+
+| Language | Female | Male | Model |
+| --- | --- | --- | --- |
+| English | Female · 10 (`en_10`) | Male · 30 (`en_30`) | Silero V3 |
+| Russian | Ксения (`xenia`) | Евгений (`eugene`) | Silero V5 |
+
+**First use.** Pick a voice and click **Install voices**. The first download is about 400–500 MB and includes a private Python runtime, CPU speech tools, FFmpeg and both voices for the selected language. The second language shares the runtime. After installation, click **Preview** to hear a sample. Speech synthesis runs offline.
+
+**New videos.** The selected voice sets the requested caption language. CTV reads each scene's caption and reuses unchanged recordings after edits. If a line runs long, CTV holds the last frame and shifts later scenes and subtitles together.
+
+**Existing videos.** Choose a voice that matches the current captions and click **Apply to last video**. This does not translate captions. To switch back, choose **Off** and click **Use silent original**.
+
+The session keeps the silent `final.mp4` and a separate `narrated/final.mp4`. Each version has its own `final.srt` and `final.vtt`. Save a copy before trying another voice if you want to keep both narrated versions. See the [voice guide](docs/narration.md) or share feedback in [#9](https://github.com/Anatomik5/codetovideo/issues/9).
+
+## Desktop packages
+
+Run `npm run dist` on the target operating system after `npm ci`. Look in `dist/desktop/`. The app bundles Node.js, npm, Chromium, FFmpeg and the renderer. The language model and voice packs are separate.
+
+| Platform | Package | Verification |
+| --- | --- | --- |
+| Windows x64 | NSIS installer (`.exe`) | Built locally. Tested generation and voice controls in the unpacked app. |
+| Linux x64 | AppImage | Built under Ubuntu on WSL. Tested voice controls, browser capture and loading both compositions. |
+| macOS | DMG | Build configured. Native verification pending. |
+
+These builds are unsigned. The [manual GitHub Actions workflow](.github/workflows/desktop.yml) builds and tests packages on native runners. See [desktop build instructions](docs/desktop-build.md).
+
+Source runs keep sessions in `out/sessions/` under the repository. Installed apps use `out/sessions/` under Electron's user data folder, for example `%APPDATA%\CodeToVideo\out\sessions` on Windows.
+
 ## Formats, backgrounds, quality
 
 | Option | Values | What it does |
@@ -112,7 +141,7 @@ Already running app? Use `--url http://localhost:3000` instead of `--file`. Free
 | | `motif` (default for local models) | The model only *picks* a motif family (circuit, lattice, waves, skyline, constellation); the built-in generator draws it. Fast, ideal for small models. |
 | `--quality` | `480` … `2160` | Output height in px (default 720). The browser is captured at a matching real device scale factor, so higher is sharper, and slower. |
 
-Both formats start silent. For optional local narration choose **Voice-over** in the desktop app, click **Install voices**, then **Preview**. English and Russian each have two voices. The [voice guide](docs/narration.md) covers offline use, changing voices and CLI options.
+[Voice-over](#voice-over) is optional in either format.
 
 ## Editing a scene
 
@@ -142,7 +171,8 @@ Your LLM decides which mode the instruction needs:
 3. **Process executor:** frees ports, starts your app directly (no shell), finds its URL, always tears the process tree down.
 4. **Scene-aware browser agent:** decides each step from the live DOM, moves a visible cursor, uploads files, fills required fields, clicks forward, scrolls at most a couple of times per screen so it never loops; stops with a clear `stopReason` if it cannot continue. Button *meaning* comes from your LLM, cached per label.
 5. **Scene editor:** the session store described above.
-6. **Compose:** clips are concatenated without cutting motion; Remotion renders the chosen format at the chosen size.
+6. **Composition.** Remotion renders the recorded clips with the chosen layout and resolution.
+7. **Optional voice-over.** Silero reads the captions locally. FFmpeg combines the speech with the video and CTV exports subtitles with the adjusted timing.
 
 ## CLI reference
 
@@ -184,7 +214,8 @@ Short version: `qwen3.5:4b` or `gemma4:e2b` with `--backdrop motif` for speed an
 
 **CTV is alpha.** It works end to end, but on a very small test surface. Please read this before you invest time:
 
-- **Tested on:** Windows 11; Ollama with `qwen3.5:4b`, `gemma4:e2b` and `gemma4:e4b` (see [Which model?](#which-model)); Gemini 2.5 and 3.5 via the OpenAI-compatible API (author's own runs); one real Next.js + FastAPI app and the bundled example. The unit tests also pass on macOS and Linux (contributor runs). **Not tested:** the full pipeline on macOS and Linux, other providers, most real-world apps.
+- **Test coverage.** The full workflow has been tested on Windows 11 with the bundled example and one Next.js + FastAPI app. Tested providers include Ollama with Qwen and Gemma, and Gemini 2.5 and 3.5 through an OpenAI-compatible endpoint. See [platform checks](#desktop-packages) and [model comparisons](#which-model).
+
 - **Navigation is heuristic.** Logins, multi-tab flows, drag-and-drop, canvas apps, iframes and shadow DOM will probably defeat it. It stops with a `stopReason` instead of looping, but "stops" is not "works".
 - **Small models give small results.** A 4B model writes serviceable but generic captions, sometimes splits scenes oddly, and its background drawings are often sparse (hence the motif fallback). Bigger models should do better; I have not verified how much.
 - **Web UIs only.** No native desktop apps.
@@ -238,7 +269,10 @@ Details and how to report a vulnerability: [SECURITY.md](SECURITY.md).
 
 ```
 app/                       desktop app (Electron): main.js, preload.js, index.html
-scripts/demo-pipeline.ts   the whole pipeline + CLI
+scripts/demo-pipeline.ts   recording, rendering and scene editing CLI
+scripts/narrate.ts         scene speech, timing and audio mixing
+scripts/setup-voice.cjs    optional desktop voice installation
+scripts/package-desktop.cjs  native desktop builds
 scripts/build-diagram.cjs  regenerates docs/architecture.*
 scripts/export-srt.ts      subtitles (.srt / .vtt) from a session manifest
 scripts/bench-models.cjs   compares models on the same scenario (see Which model?)
