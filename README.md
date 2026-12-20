@@ -52,6 +52,16 @@ You bring **any OpenAI-compatible LLM**: a free API key, or a small model on you
 
 ## Quick start
 
+### Desktop packages
+
+If you have a desktop build, run the Windows installer, drag the macOS app from the DMG into Applications, or make the Linux AppImage executable and run it. These early builds are unsigned. The macOS and Linux packages still need testing.
+
+The package includes Node.js, npm, Chromium, FFmpeg and the renderer. Choose a local Ollama model or configure an OpenAI-compatible endpoint in the app. A project you launch still needs its own dependencies and runtime. You can also enter the URL of a running web app.
+
+Installed builds keep sessions under Electron's user data folder in `out/sessions` (on Windows, `%APPDATA%\CodeToVideo\out\sessions`). Source builds keep sessions in the repository. See [building and testing packages](docs/desktop-build.md).
+
+### Run from source
+
 Requirements: **Node.js 20+** (22 recommended). For the free local route, install [Ollama](https://ollama.com).
 
 ```bash
@@ -182,7 +192,7 @@ Short version: `qwen3.5:4b` or `gemma4:e2b` with `--backdrop motif` for speed an
 - **Slow on CPU.** A ~75 s video at 720p takes a few minutes to render; 1080p and above take much longer.
 - **Remotion's license is not plain MIT.** Companies above a small size need a paid license. See [THIRD_PARTY.md](THIRD_PARTY.md). "Free" here means *no per-use fees*, not "no license terms anywhere".
 - **Quality bar of the output** is "decent first cut", not a replacement for a human editor.
-- **Tests:** 26 unit tests (helpers, backdrops, subtitles, scene planning, partial-render planning, scene editing) plus a type check (`npm run check`). No automated end-to-end tests and no hosted CI yet.
+- **Tests:** 26 unit tests (helpers, backdrops, subtitles, scene planning, partial-render planning, scene editing) plus a type check (`npm run check`). A [local end-to-end check](docs/desktop-build.md) exercises the packaged app. No hosted CI yet.
 - **No audio / narration.** Out of scope for now.
 
 If any of this bites you, [open a run report](https://github.com/Anatomik5/codetovideo/issues/new?template=run_report.yml): that is exactly the feedback the project needs.
@@ -195,7 +205,7 @@ I built CTV alone because I was annoyed, and it has outgrown what one person on 
 - 🙋 **macOS and Linux testers.**
 - 🙋 Try **bigger / other models** (Gemini, OpenRouter, Groq, local 7B-14B) and tell us what changes.
 - 🙋 Improve **scene planning prompts** and **caption quality** for small models.
-- 🙋 More promo templates, vertical (9:16) formats ([#3](https://github.com/Anatomik5/codetovideo/issues/3)), installers ([#5](https://github.com/Anatomik5/codetovideo/issues/5)), Docker image.
+- 🙋 More promo templates, vertical (9:16) formats ([#3](https://github.com/Anatomik5/codetovideo/issues/3)), desktop package testing ([#5](https://github.com/Anatomik5/codetovideo/issues/5)), Docker image.
 - 🙋 Small, well-scoped tasks: runtimes without an OpenAI-compatible API ([#15](https://github.com/Anatomik5/codetovideo/issues/15)), predictable pacing ([#16](https://github.com/Anatomik5/codetovideo/issues/16)).
 - Design discussion: a **free local TTS** option and an alternative renderer without Remotion's license constraint.
 

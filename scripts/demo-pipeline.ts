@@ -2978,6 +2978,8 @@ async function renderVideo(propsPath: string, outPath: string, concurrency = 4, 
   // Run the Remotion CLI with the current node binary directly: no cmd.exe, no npx shim, no console window.
   const cli = path.resolve("node_modules", "@remotion", "cli", "remotion-cli.js");
   const args = [cli, "render", "src/index.ts", composition, outPath, `--props=${propsPath}`, `--concurrency=${concurrency}`];
+  if (process.env.CTV_CHROME) args.push(`--browser-executable=${process.env.CTV_CHROME}`);
+  if (process.env.CTV_DATA_DIR) args.push(`--public-dir=${path.dirname(propsPath)}`, "--webpack-cache=false");
   if (frames) args.push(`--frames=${frames.from}-${frames.to}`);
   log("Render", `remotion render ${composition} ${path.basename(outPath)}${frames ? ` frames ${frames.from}-${frames.to}` : ""}`);
   const { stdout, stderr } = await execFileSilentAsync(process.execPath, args, { maxBuffer: 64 * 1024 * 1024, timeout: 25 * 60 * 1000 });
@@ -2990,7 +2992,8 @@ async function renderVideo(propsPath: string, outPath: string, concurrency = 4, 
 /* ------------------------------------------------------------------ */
 
 const CLIP_ENCODE_ARGV = ["-r", "30", "-fps_mode", "cfr", "-c:v", "libx264", "-preset", "fast", "-crf", "20", "-bf", "0", "-g", "30", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an"];
-const SESSIONS_ROOT = () => path.resolve("out", "sessions");
+const dataPath = (...parts: string[]) => path.resolve(process.env.CTV_DATA_DIR || ".", ...parts);
+const SESSIONS_ROOT = () => dataPath("out", "sessions");
 
 interface SceneManifestEntry {
   id: string;
@@ -3744,8 +3747,8 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
   const pipelineStart = Date.now();
   const promptText = (options.prompt || "").trim() || DEFAULT_PROMPT;
   const theme = options.theme || "auto";
-  const publicDir = path.resolve(options.publicDir || "public");
-  const outPath = path.resolve(options.outPath || "out/demo.mp4");
+  const publicDir = path.resolve(options.publicDir || dataPath("public"));
+  const outPath = path.resolve(options.outPath || dataPath("out", "demo.mp4"));
 
   log("AI Video Director", "Starting autonomous prompt-to-video pipeline (FFmpeg, zero-audio) …");
 
