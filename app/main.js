@@ -7,10 +7,13 @@ const { spawn: rawSpawn } = require("child_process");
 // Every child process is spawned hidden (windowsHide) so no console window ever appears on Windows.
 const spawn = (cmd, args, opts = {}) => rawSpawn(cmd, args, { windowsHide: true, ...opts });
 
-const ROOT = path.resolve(__dirname, "..");
+const ROOT = app.isPackaged ? path.join(process.resourcesPath, "pipeline") : path.resolve(__dirname, "..");
+const DATA = app.isPackaged ? app.getPath("userData") : ROOT;
 const TS_NODE = path.join(ROOT, "node_modules", "ts-node", "dist", "bin.js");
-const SESSIONS = path.join(ROOT, "out", "sessions");
-const nodeBin = () => process.env.npm_node_execpath || "node";
+const SESSIONS = path.join(DATA, "out", "sessions");
+const nodeBin = () => app.isPackaged
+  ? path.join(ROOT, process.platform === "win32" ? "node.exe" : "node")
+  : process.env.npm_node_execpath || "node";
 const settingsFile = () => path.join(app.getPath("userData"), "settings.json");
 
 let win = null;
@@ -194,6 +197,13 @@ ipcMain.handle("run:start", (_e, req) => {
   // window, and every grandchild (python, npm, ffmpeg, chromium helpers …) inherits that invisible console instead of
   // opening its own visible one. electron.exe is a GUI process without a console, so its children would each flash one.
   const env = { ...process.env, FORCE_COLOR: "0" };
+  if (app.isPackaged) {
+    env.CTV_DATA_DIR = DATA;
+    env.PLAYWRIGHT_BROWSERS_PATH = path.join(ROOT, "browsers");
+    env.CTV_CHROME = path.join(ROOT, fs.readFileSync(path.join(ROOT, "chrome-path.txt"), "utf8"));
+    const key = Object.keys(env).find(k => k.toUpperCase() === "PATH") || "PATH";
+    env[key] = ROOT + path.delimiter + (env[key] || "");
+  }
   delete env.ELECTRON_RUN_AS_NODE;
   if (c.apiKey) env.LLM_API_KEY = c.apiKey; // passed via env, never on the command line
 
@@ -207,7 +217,7 @@ ipcMain.handle("run:start", (_e, req) => {
   child.on("exit", (code) => {
     child = null;
     const dir = latestSession();
-    let out = path.join(ROOT, "out", "demo.mp4");
+    let out = path.join(DATA, "out", "demo.mp4");
     try { out = JSON.parse(fs.readFileSync(path.join(dir, "manifest.json"), "utf8")).outPath || out; } catch { /* ignore */ }
     if (dir && fs.existsSync(path.join(dir, "final.mp4"))) out = path.join(dir, "final.mp4");
     if (win && !win.isDestroyed()) win.webContents.send("run:done", { code, outPath: out });

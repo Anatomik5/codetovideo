@@ -11,14 +11,14 @@ CTV works end to end on the author's machine, with a small local model, on one r
 - **Button-role detection costs LLM latency** (cached per label; the first screen is classified in an unrecorded warm-up pass). A faster or non-LLM signal would help, as long as it stays language-free.
 - **Re-shoot of a single scene** can show a small cursor / scroll jump at the cut.
 - **Recording tops out at what Chromium's screencast gives us** (real device-scale capture works, but 4K is slow and heavy).
-- **No hosted CI and no end-to-end tests.** Checks run locally (`npm run check`). A ready-to-use GitHub Actions workflow is kept in `docs/ci.yml.example` (copy it to `.github/workflows/ci.yml` on a fork or once the maintainer's account can run Actions). A scripted end-to-end run against `examples/hello-wizard` with a tiny local model would catch regressions.
+- **No hosted CI.** Checks run locally (`npm run check`). A GitHub Actions workflow is kept in `docs/ci.yml.example`. The [desktop smoke test](docs/desktop-build.md) runs the packaged app against `examples/hello-wizard` with local Ollama.
 - **Remotion's license** is not plain MIT (see [THIRD_PARTY.md](THIRD_PARTY.md)). Companies above a small size need a paid license. An alternative renderer would remove that constraint.
 
 ## Ideas
 
 - ✅ **Subtitles:** `.srt` and `.vtt` with readable, proportionally timed cues are done (thanks Dathinel, #7 and #10). Possible next step: burn-in captions as an option.
 - 🙋 **More promo templates** (different camera language, vertical 9:16 and square formats for social posts).
-- 🙋 **Packaging:** electron-builder installers for Windows / macOS / Linux (unsigned is fine to start).
+- 🙋 **Packaging:** [build and test](docs/desktop-build.md) the unsigned desktop packages, especially on macOS and Linux.
 - 🙋 **Docker image** that runs the pipeline headless with a local model sidecar.
 - ✅ **Unit tests for scene planning, the partial-render planner and scene editing** (thanks TONstories, #12, and avaldivieso-meraki, #17).
 - **Optional narration with a free local TTS** (opt-in, off by default, keeping the "no paid service" rule): design discussion in #9. Background music is a later question.
