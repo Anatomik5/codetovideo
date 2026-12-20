@@ -112,6 +112,29 @@
     <audio id="sample" class="hidden" controls></audio>
   </section>
 
+  <section>
+    <h2>Video layout</h2>
+    <div class="row">
+      <label>Format
+        <select id="format"><option value="demo">Demo walkthrough</option><option value="promo">Corporate promo</option></select>
+      </label>
+      <label style="max-width:150px">Quality
+        <select id="quality">
+          <option value="480">480p</option><option value="720" selected>720p</option><option value="1080">1080p</option>
+          <option value="1440">1440p</option><option value="2160">2160p (4K)</option>
+        </select>
+      </label>
+      <label id="aspectField" class="hidden">Aspect ratio
+        <select id="aspect">
+          <option value="16:9">16:9 · Landscape</option>
+          <option value="9:16">9:16 · Portrait</option>
+          <option value="1:1">1:1 · Square</option>
+        </select>
+      </label>
+    </div>
+    <div class="hint" id="resolution" aria-live="polite"></div>
+  </section>
+
   <!-- Create -->
   <div id="view-create" class="wrap" style="max-width:none;padding:0">
     <section>
@@ -126,15 +149,6 @@
         <button class="btn" id="addUpload">Add files</button>
         <label style="max-width:130px">Theme
           <select id="theme"><option>auto</option><option>dark</option><option>light</option></select>
-        </label>
-        <label style="max-width:190px">Format
-          <select id="format"><option value="demo">Demo walkthrough</option><option value="promo">Corporate promo</option></select>
-        </label>
-        <label style="max-width:150px">Quality
-          <select id="quality">
-            <option value="480">480p</option><option value="720" selected>720p</option><option value="1080">1080p</option>
-            <option value="1440">1440p</option><option value="2160">2160p (4K)</option>
-          </select>
         </label>
       </div>
       <div class="row">
@@ -207,12 +221,24 @@ let busy = false;
 
 function settings() {
   return {
-    voice: $("voice").value,
+    voice: $("voice").value, aspect: $("aspect").value,
     provider: $("provider").value, model: $("model").value, baseUrl: $("baseUrl").value, apiKey: $("apiKey").value,
     file: $("file").value, url: $("url").value, theme: $("theme").value, quality: $("quality").value, format: $("format").value, backdrop: $("backdrop").value, prompt: $("prompt").value, uploads,
   };
 }
 const save = () => window.ctv.saveSettings(settings());
+
+function updateLayout() {
+  const promo = $("format").value === "promo";
+  $("aspectField").classList.toggle("hidden", !promo);
+  $("backdrop").closest(".row").classList.toggle("hidden", promo);
+  const ratio = promo ? $("aspect").value : "16:9";
+  const short = Number($("quality").value);
+  const long = 2 * Math.round(short * 8 / 9);
+  $("resolution").textContent = (ratio === "16:9" ? long : short) + " × " +
+    (ratio === "9:16" ? long : short) + " px · " + ratio;
+}
+for (const id of ["format", "aspect", "quality"]) $(id).addEventListener("change", updateLayout);
 
 function setStatus(kind, text) {
   $("dot").className = "dot " + kind; $("statusText").textContent = text;
@@ -227,7 +253,7 @@ async function updateVoice() {
   $("voiceApply").classList.toggle("hidden", !lastOut || Boolean(voice && !ready));
   $("voiceApply").textContent = voice ? "Apply to last video" : "Use silent original";
   $("voiceHint").textContent = !voice ? "No narration. Original recordings are always kept." :
-    ready ? "Ready offline. Existing videos use their current captions. Choose a matching language." :
+    ready ? "Ready offline. Match the voice to the caption language. Spell out numbers and percentages in captions so the voice reads them aloud." :
     "Install both voices for this language. The first download includes Python, CPU speech tools and FFmpeg (about 400–500 MB).";
 }
 function setBusy(b) {
@@ -324,7 +350,7 @@ window.ctv.onDone(async (info) => {
 });
 
 $("provider").onchange = () => { applyPreset(false); save(); };
-for (const id of ["model", "baseUrl", "apiKey", "file", "url", "theme", "quality", "format", "backdrop", "prompt"]) $(id).addEventListener("change", save);
+for (const id of ["model", "baseUrl", "apiKey", "file", "url", "theme", "quality", "format", "aspect", "backdrop", "prompt"]) $(id).addEventListener("change", save);
 $("baseUrl").addEventListener("change", refreshModels);
 $("pickFolder").onclick = async () => { const [p] = await window.ctv.pick("folder"); if (p) { $("file").value = p; save(); } };
 $("pickFile").onclick = async () => { const [p] = await window.ctv.pick("file"); if (p) { $("file").value = p; save(); } };
@@ -357,6 +383,8 @@ $("tab-edit").onclick = () => showTab("edit");
   if (s.baseUrl) $("baseUrl").value = s.baseUrl;
   $("apiKey").value = s.apiKey || ""; $("file").value = s.file || ""; $("url").value = s.url || "";
   $("theme").value = s.theme || "auto"; $("quality").value = s.quality || "720"; $("format").value = s.format || "demo"; $("backdrop").value = s.backdrop || "auto"; $("prompt").value = s.prompt || "";
+  $("aspect").value = s.aspect || "16:9";
+  updateLayout();
   uploads = s.uploads || []; renderUploads(); refreshModels();
   const last = await window.ctv.session();
   if (last && last.outPath) showVideo(last.outPath, last.mtime);

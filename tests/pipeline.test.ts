@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import assert from "node:assert/strict";
+import { outputAspect, videoSize } from "../src/video-size";
 import {
   tokenizeCommand,
   resolveDirectLaunch,
@@ -130,6 +131,19 @@ test("planScenes keeps one scene for an empty capture", () => {
   ]);
 });
 
+test("promo sizes preserve the short edge and use even dimensions", () => {
+  assert.equal(outputAspect("promo"), "16:9");
+  assert.equal(outputAspect(undefined), "16:9");
+  assert.deepEqual(videoSize(720), { width: 1280, height: 720 });
+  assert.deepEqual(videoSize(1080, "9:16"), { width: 1080, height: 1920 });
+  assert.deepEqual(videoSize(1080, "1:1"), { width: 1080, height: 1080 });
+  assert.deepEqual(videoSize(480, "9:16"), { width: 480, height: 854 });
+  assert.deepEqual(videoSize(2160, "9:16"), { width: 2160, height: 3840 });
+  assert.deepEqual(videoSize(721, "1:1"), { width: 722, height: 722 });
+  assert.throws(() => outputAspect("promo", "4:3"), /--aspect/);
+  assert.throws(() => outputAspect("demo", "9:16"), /--format promo/);
+});
+
 const prevProps = {
   fps: 10, durationInFrames: 100, introSec: 1, outHeight: 720, uiVideoFile: "previous.mp4",
   chapters: ["A", "B"], captions: ["A", "B"], storyBeats: ["A", "B"],
@@ -138,6 +152,20 @@ const editedProps = {
   ...prevProps, uiVideoFile: "current.mp4", chapters: ["A", "C"], captions: ["A", "C"], storyBeats: ["A", "C"],
 };
 const probes = { probeVideoGeometry: () => ({ width: 1280, height: 720 }), probeKeyframes: () => [0, 20, 40, 60] };
+
+test("partial promo renders require matching layout and actual video dimensions", () => {
+  for (const aspect of ["9:16", "1:1"] as const) {
+    const layout = { format: "promo", aspect };
+    const plan = (previous: string, geometry: typeof probes) => planPartialRender(
+      { ...prevProps, ...layout, aspect: previous }, { ...editedProps, ...layout },
+      1, { startSec: 3, endSec: 4.9 }, "final.mp4", geometry,
+    );
+    const matching = { ...probes, probeVideoGeometry: () => videoSize(720, aspect) };
+    assert.ok(plan(aspect, matching));
+    assert.equal(plan(aspect, probes), null);
+    assert.equal(plan("16:9", matching), null);
+  }
+});
 
 test("planPartialRender includes padding and ends before the next keyframe or at the last frame", () => {
   // With the intro and one frame of padding, the edit covers frames 39..60.

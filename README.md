@@ -42,7 +42,7 @@ You bring **any OpenAI-compatible LLM**: a free API key, or a small model on you
 - **One prompt, one MP4.** Describe the actions to show, the tone and the pace.
 - **Optional local narration.** Preview four [Silero voices](#voice-over) across English and Russian. Switch voices without recording again.
 
-- **Two formats:** a *demo* walkthrough and a *corporate-promo* look with camera moves and call-outs. [Details](#formats-backgrounds-quality).
+- **Two formats.** Record a landscape walkthrough or make a [promo](#formats-backgrounds-quality) in landscape (16:9), portrait (9:16) or square (1:1).
 - **480p to 4K**, genuinely sharper at higher settings.
 - **Runs entirely on your machine, even in a closed environment.** After initial setup, use a local model with a local app for offline generation: no cloud, no telemetry, no stock/TTS/image APIs. Demo and promo videos of an internal or private app are fine to make offline, even on a small model.
 - **Self-healing local Ollama.** If it is installed but not running, CTV starts it and keeps the model warm.
@@ -72,7 +72,7 @@ The first install downloads Chromium. For later launches, use `npm run app`, dou
 
 1. Under **Model**, select **Ollama (local, free)** and `qwen3.5:4b`. Leave the API key empty.
 2. In **Source**, choose [server.js](examples/hello-wizard/server.js) from the bundled example. Click **Add files** and select [sample.csv](examples/hello-wizard/sample.csv).
-3. Leave **Voice-over** off for a silent walkthrough, or [choose a voice](#voice-over).
+3. Choose a format under **Video layout**. For a vertical video, select **Corporate promo → Aspect ratio → 9:16**. Leave **Voice-over** off for a silent video, or [choose a voice](#voice-over).
 4. Enter *Show how to upload the spreadsheet, check the results and export the report.* Click **Generate video**.
 5. Watch the result in **Output**. Click **Show in folder** to find the MP4 or **Export subtitles** to save SRT or WebVTT.
 
@@ -112,6 +112,8 @@ Both demo and promo videos support the same four desktop voices. **Off** is the 
 
 **New videos.** The selected voice sets the requested caption language. CTV reads each scene's caption and reuses unchanged recordings after edits. If a line runs long, CTV holds the last frame and shifts later scenes and subtitles together.
 
+**Numbers and percentages.** With a voice selected, the app asks the model to write numbers and units in words. Silero can skip digits or symbols. If a number is missing, use **Edit** to spell it out in the caption, or supply a [separate narration script](docs/narration.md#silero) to keep digits on screen.
+
 **Existing videos.** Choose a voice that matches the current captions and click **Apply to last video**. This does not translate captions. To switch back, choose **Off** and click **Use silent original**.
 
 The session keeps the silent `final.mp4` and a separate `narrated/final.mp4`. Each version has its own `final.srt` and `final.vtt`. Save a copy before trying another voice if you want to keep both narrated versions. See the [voice guide](docs/narration.md) or share feedback in [#9](https://github.com/Anatomik5/codetovideo/issues/9).
@@ -139,7 +141,16 @@ Source runs keep sessions in `out/sessions/` under the repository. Installed app
 | `--backdrop` (demo) | `auto` (default for cloud models) | Model draws an SVG; if it is too sparse, a neutral motif fills the edges. |
 | | `generate` | Keeps the model drawing and adds a neutral motif if the visible side margins are sparse. |
 | | `motif` (default for local models) | The model only *picks* a motif family (circuit, lattice, waves, skyline, constellation); the built-in generator draws it. Fast, ideal for small models. |
-| `--quality` | `480` … `2160` | Output height in px (default 720). The browser is captured at a matching real device scale factor, so higher is sharper, and slower. |
+| `--aspect` (promo) | `16:9` (default), `9:16`, `1:1` | Landscape, portrait or square. Demo always uses 16:9. |
+| `--quality` | `480` … `2160` | Short edge in pixels (default 720). Higher values increase capture detail and render time. |
+
+In the desktop app, choose **Video layout → Corporate promo → Aspect ratio** on Create or Edit. At 1080p the three layouts produce 1920×1080, 1080×1920 and 1080×1080. Portrait places the zoomed detail below the browser window. Square places it across from the action.
+
+To export the latest session in portrait without recording again, use a separate output path for the new version. The session's own `final.mp4` is replaced.
+
+```bash
+npx ts-node scripts/demo-pipeline.ts --re-render-only --format promo --aspect 9:16 --quality 1080 --out out/portrait.mp4
+```
 
 [Voice-over](#voice-over) is optional in either format.
 
@@ -186,7 +197,7 @@ Your LLM decides which mode the instruction needs:
 | `--upload` | File to upload in the app. Repeat for several; used in order. |
 | `--model` `--base-url` `--api-key` | Your LLM (`LLM_MODEL`, `LLM_BASE_URL`, `LLM_API_KEY` also work). Ollama needs no key. |
 | `--theme` | `auto` · `dark` · `light` |
-| `--format` `--backdrop` `--quality` | See [above](#formats-backgrounds-quality). |
+| `--format` `--aspect` `--backdrop` `--quality` | See [above](#formats-backgrounds-quality). |
 | `--out` | Output `.mp4` (default `out/demo.mp4`). |
 | `--project-dir` / `--session` | Saved session to edit (default: newest in `out/sessions/`). |
 | `--edit-scene <n\|id>` `--edit-prompt "…"` | Scene (1-based or id like `beat_3`) and what to change. |
@@ -236,7 +247,7 @@ I built CTV alone because I was annoyed, and it has outgrown what one person on 
 - 🙋 **macOS and Linux testers.**
 - 🙋 Try **bigger / other models** (Gemini, OpenRouter, Groq, local 7B-14B) and tell us what changes.
 - 🙋 Improve **scene planning prompts** and **caption quality** for small models.
-- 🙋 More promo templates, vertical (9:16) formats ([#3](https://github.com/Anatomik5/codetovideo/issues/3)), desktop package testing ([#5](https://github.com/Anatomik5/codetovideo/issues/5)), Docker image.
+- 🙋 More promo templates, desktop package testing ([#5](https://github.com/Anatomik5/codetovideo/issues/5)), Docker image.
 - 🙋 Small, well-scoped tasks: runtimes without an OpenAI-compatible API ([#15](https://github.com/Anatomik5/codetovideo/issues/15)), predictable pacing ([#16](https://github.com/Anatomik5/codetovideo/issues/16)).
 - Help test local voices on different platforms and explore an alternative renderer without Remotion's license constraint.
 

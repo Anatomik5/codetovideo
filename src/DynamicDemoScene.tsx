@@ -42,7 +42,8 @@ export type DirectorProps = {
   outroLine: string;
   storyBeats?: StoryBeat[];
   sceneTimings?: { startSec: number; endSec: number }[];
-  /** Output height in px (width follows 16:9). The layout is authored at 1920x1080 and scaled to this size. */
+  aspect?: import("./video-size").Aspect;
+  /** Short edge in pixels. The original property name is kept for saved sessions. */
   outHeight?: number;
   /** File name (inside public/) of the assembled UI capture for this render. */
   uiVideoFile?: string;

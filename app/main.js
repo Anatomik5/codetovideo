@@ -204,21 +204,23 @@ ipcMain.handle("run:start", (_e, req) => {
   add("--base-url", c.baseUrl);
   add("--quality", c.quality);
   add("--format", c.format);
+  if (c.format === "promo") add("--aspect", c.aspect);
   add("--backdrop", c.backdrop);
 
+  const speechHint = "In spoken captions, spell out numbers, percentages and units in words using the grammatical form required by the sentence. Preserve exact wording explicitly requested by the user.";
   if (req.mode === "create") {
     if (c.url && c.url.trim()) add("--url", c.url.trim());
     else add("--file", c.file);
     for (const u of c.uploads || []) add("--upload", u);
     add("--theme", c.theme || "auto");
-    add("--prompt", pack ? [c.prompt, "Write all scene titles and captions in " + pack.pack.language + ". Use concise, natural sentences for spoken narration."].filter(Boolean).join("\n") : c.prompt);
+    add("--prompt", pack ? [c.prompt, "Write all scene titles and captions in " + pack.pack.language + ". Use concise, natural sentences for spoken narration.", speechHint].filter(Boolean).join("\n") : c.prompt);
   } else if (!setup && !preview) {
     const dir = session;
     if (!dir) return { ok: false, error: "No saved session yet — generate a video first." };
     add("--project-dir", dir);
     if (req.mode === "edit") {
       add("--edit-scene", c.editScene);
-      add("--edit-prompt", c.editPrompt);
+      add("--edit-prompt", pack && c.editPrompt ? c.editPrompt + "\nOnly if rewriting the caption: " + speechHint : c.editPrompt);
     } else {
       args.push("--re-render-only");
     }

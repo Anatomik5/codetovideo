@@ -4,6 +4,10 @@ All notable changes. Format loosely follows [Keep a Changelog](https://keepachan
 
 ## Unreleased
 
+- Preserve held frames when a spoken line outlasts its scene and verify the video track duration after mixing. Ask for numbers and units in words when a voice is selected.
+
+- Add portrait (9:16) and square (1:1) promo layouts to the desktop app and CLI, including re-renders of saved sessions (#3).
+
 - Add optional English and Russian Silero narration, local voice installation, previews, cached scene audio, frame holds and matching subtitle exports (#9).
 
 - Add native desktop packaging with bundled Node.js, npm, Chromium and rendering tools. Packaged apps store sessions in the user's profile (#5).

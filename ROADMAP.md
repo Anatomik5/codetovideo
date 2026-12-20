@@ -17,7 +17,7 @@ CTV works end to end on the author's machine, with a small local model, on one r
 ## Ideas
 
 - ✅ **Subtitles:** `.srt` and `.vtt` with readable, proportionally timed cues are done (thanks Dathinel, #7 and #10). Possible next step: burn-in captions as an option.
-- 🙋 **More promo templates** (different camera language, vertical 9:16 and square formats for social posts).
+- 🙋 **More promo templates** with different camera movements and transitions.
 - 🙋 **Packaging:** [build and test](docs/desktop-build.md) the unsigned desktop packages, especially on macOS and Linux.
 - 🙋 **Docker image** that runs the pipeline headless with a local model sidecar.
 - ✅ **Unit tests for scene planning, the partial-render planner and scene editing** (thanks TONstories, #12, and avaldivieso-meraki, #17).

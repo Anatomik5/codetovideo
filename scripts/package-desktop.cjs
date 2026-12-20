@@ -66,7 +66,7 @@ async function packageDesktop() {
           "scripts/demo-pipeline.ts", "scripts/exec-silent.ts", "scripts/export-srt.ts", "scripts/save-subtitle.ts",
           "scripts/media-tools.ts", "scripts/voices.cjs", "scripts/setup-voice.cjs", "scripts/desktop-voice.cjs",
           "scripts/narrate.ts", "scripts/silero.py",
-          "src/index.ts", "src/Root.tsx", "src/DynamicDemoScene.tsx", "src/PromoScene.tsx", "LICENSE", "THIRD_PARTY.md"]) {
+          "src/index.ts", "src/video-size.ts", "src/Root.tsx", "src/DynamicDemoScene.tsx", "src/PromoScene.tsx", "LICENSE", "THIRD_PARTY.md"]) {
           fs.cpSync(path.join(root, file), path.join(dest, file));
         }
         run(path.join(root, "node_modules/npm/bin/npm-cli.js"),

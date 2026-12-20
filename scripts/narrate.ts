@@ -44,7 +44,8 @@ export function videoFilters(timeline: ReturnType<typeof planNarration>) {
     const pad = i < cuts.length ? `,tpad=stop_mode=clone:stop=${cuts[i].hold}` : "";
     filters.push(`[in${i}]trim=start_frame=${start}${trim},setpts=PTS-STARTPTS${pad}[part${i}]`);
   }
-  filters.push(`${labels("part")}concat=n=${count}:v=1:a=0[v]`);
+  // Trimmed branches can carry overlapping timestamps into concat. Keep every held frame.
+  filters.push(`${labels("part")}concat=n=${count}:v=1:a=0,setpts=N/(${fps}*TB)[v]`);
   return filters;
 }
 
@@ -139,7 +140,9 @@ export function narrate(argsIn = process.argv.slice(2)) {
   const tmp = path.join(output,process.pid + ".mp4");
   try {
     run("ffmpeg", [...args,"-filter_complex",filters.join(";"),...videoArgs,"-map","[audio]","-c:a","aac","-b:a","128k","-movflags","+faststart",tmp]);
-    if (Math.abs(duration(tmp)-length) > 0.1) throw new Error("Unexpected narrated video length.");
+    const videoDuration = Number(run("ffprobe", ["-v","error","-select_streams","v:0","-show_entries","stream=duration","-of","csv=p=0",tmp]).split(",")[0]);
+    if (!Number.isFinite(videoDuration) || Math.abs(videoDuration-length) > 0.1 || Math.abs(duration(tmp)-length) > 0.1)
+      throw new Error(`Unexpected narrated duration (video ${videoDuration}s, expected ${length}s).`);
     fs.renameSync(tmp,target);
   } finally { fs.rmSync(tmp,{force:true}); }
   writeSubtitles(output,timeline);

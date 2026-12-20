@@ -36,9 +36,11 @@ For Ollama the model list fills in by itself. If Ollama is not running, CTV star
    - **URL**: an app that is already running, e.g. `http://localhost:3000`.
 2. **Files to upload** — if the app needs files (a spreadsheet, JSON…), add them **in the order** the app asks for them.
 3. **Theme** — `auto` copies the app's own look.
-   **Format** — *Demo walkthrough* or *Corporate promo* (ad-style camera moves and call-outs, no audio).
+   **Format** — *Demo walkthrough* or *Corporate promo* (ad-style camera moves and call-outs).
    **Background** — who makes the demo backdrop: model draws it, model picks a built-in motif (fast), or auto.
-   **Quality** — 480p up to 4K. Higher is sharper but records and renders slower; 720p is a good default.
+   **Aspect ratio** — Corporate promo supports landscape (16:9), portrait (9:16) and square (1:1). Demo uses landscape. You can change the layout on Edit and re-render saved clips.
+
+   **Quality** — sets the shorter edge from 480 to 2160 pixels. At 1080p, portrait produces 1080×1920 and square produces 1080×1080.
 4. **Prompt** — describe the video (see tips below).
 5. Press **Generate video**. Watch the **Log**; a ~1-minute video takes several minutes. **Stop** cancels.
 
