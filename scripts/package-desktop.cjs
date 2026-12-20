@@ -9,6 +9,10 @@ const shell = path.join(root, "build", "desktop");
 const browsers = path.join(root, "build", "browsers");
 const mac = process.platform === "darwin";
 const win = process.platform === "win32";
+const npmCli = process.env.npm_execpath;
+if (!npmCli || !fs.existsSync(npmCli) || path.basename(npmCli) !== "npm-cli.js") {
+  throw new Error("Run the desktop build with npm run dist.");
+}
 
 function run(script, args, cwd, env = process.env) {
   execFileSync(process.execPath, [script, ...args], { cwd, env, stdio: "inherit", windowsHide: true });
@@ -19,7 +23,7 @@ function desktopNode() {
   // Linux distribution packages can link against libnode.so from the build host.
   const prefix = path.join(root, "build", "standalone");
   const pkgName = "node-" + process.platform + "-" + process.arch;
-  run(path.join(root, "node_modules/npm/bin/npm-cli.js"), [
+  run(npmCli, [
     "install", "--prefix", prefix, "--no-save", "--ignore-scripts", "--no-audit", "--no-fund",
     pkgName + "@" + process.versions.node,
   ], root);
@@ -69,7 +73,7 @@ async function packageDesktop() {
           "src/index.ts", "src/video-size.ts", "src/Root.tsx", "src/DynamicDemoScene.tsx", "src/PromoScene.tsx", "LICENSE", "THIRD_PARTY.md"]) {
           fs.cpSync(path.join(root, file), path.join(dest, file));
         }
-        run(path.join(root, "node_modules/npm/bin/npm-cli.js"),
+        run(npmCli,
           ["ci", "--omit=dev", "--ignore-scripts", "--no-audit", "--no-fund", "--prefer-offline"], dest);
         fs.copyFileSync(node, path.join(dest, win ? "node.exe" : "node"));
         if (!win) fs.chmodSync(path.join(dest, "node"), 0o755);

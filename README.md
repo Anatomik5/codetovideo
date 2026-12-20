@@ -56,7 +56,7 @@ You bring **any OpenAI-compatible LLM**: a free API key, or a small model on you
 
 ### Run from source
 
-There are no published installers yet. To try CTV now, use Git, Node.js and [Ollama](https://ollama.com). The bundled npm supports **Node.js 22.22.2 or later in 22.x, 24.15.0 or later in 24.x, or 26 and newer**. For a cloud provider, skip the Ollama step and enter your OpenAI-compatible endpoint in the app.
+There are no published installers yet. To try CTV now, use Git, Node.js with npm and [Ollama](https://ollama.com). Use **Node.js 22.22.2 or later in 22.x, 24.15.0 or later in 24.x, or 26 and newer**. For a cloud provider, skip the Ollama step and enter your OpenAI-compatible endpoint in the app.
 
 ```bash
 git clone https://github.com/Anatomik5/codetovideo.git
@@ -120,7 +120,9 @@ The session keeps the silent `final.mp4` and a separate `narrated/final.mp4`. Ea
 
 ## Desktop packages
 
-Run `npm run dist` on the target operating system after `npm ci`. Look in `dist/desktop/`. The app bundles Node.js, npm, Chromium, FFmpeg and the renderer. The language model and voice packs are separate.
+Run `npm run dist` on the target operating system after `npm ci`. Look in `dist/desktop/`. The app bundles Node.js, Chromium, FFmpeg and the renderer. The language model and voice packs are separate.
+
+The packaged app can record a running URL or launch a plain Node.js script without a system npm installation. Projects that start with `npm` or `npx` use the tools on your system PATH. Install Node.js with npm and restart the app, or launch the project yourself and paste its URL.
 
 | Platform | Package | Verification |
 | --- | --- | --- |

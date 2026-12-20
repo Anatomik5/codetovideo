@@ -22,6 +22,8 @@
 
 [Node.js](../../package.json) — `^22.22.2 || ^24.15.0 || >=26.0.0`. Для бесплатного локального варианта — [Ollama](https://ollama.com).
 
+В готовом приложении для записи по URL и запуска обычного JS-файла достаточно встроенного Node.js. Для проектов с командами `npm` или `npx` установи Node.js с npm, проверь доступность команд в PATH и перезапусти приложение.
+
 ```bash
 git clone https://github.com/Anatomik5/codetovideo.git
 cd codetovideo

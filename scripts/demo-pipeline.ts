@@ -931,9 +931,24 @@ export function tokenizeCommand(line: string): string[] {
   return out;
 }
 
+// Search only absolute PATH entries from the host, never the target working directory.
+export function systemNpm(tool: "npm" | "npx", searchPath: string, windows = process.platform === "win32") {
+  for (const dir of searchPath.split(path.delimiter)) {
+    if (!path.isAbsolute(dir)) continue;
+    const file = windows ? path.join(dir, "node_modules", "npm", "bin", tool + "-cli.js") : path.join(dir, tool);
+    try {
+      if (!fs.statSync(file).isFile()) continue;
+      if (windows) return { file: process.execPath, args: [file] };
+      fs.accessSync(file, fs.constants.X_OK);
+      return { file, args: [] as string[] };
+    } catch { /* Continue past missing or inaccessible PATH entries. */ }
+  }
+  throw new Error(`Install Node.js with ${tool} on PATH to launch this project, or provide a running URL.`);
+}
+
 /**
  * Turn a launch command line into a direct process call: no shell, no `cmd /c`, no `.cmd` shims.
- *  - `node`, `npm`, `npx` run through the current node binary and npm's own JS entry points,
+ *  - use the current runtime for node and the system installation for npm and npx,
  *  - everything else is executed as a binary (python, bash, a project exe …).
  * Returns null when the line needs a real shell (pipes, `&&`, env assignments) or a `.cmd`/`.bat` wrapper.
  */
@@ -943,11 +958,10 @@ export function resolveDirectLaunch(line: string): { file: string; args: string[
   if (tokens.length === 0 || /^[A-Za-z_][A-Za-z0-9_]*=/.test(tokens[0])) return null;
   const [first, ...rest] = tokens;
   const base = path.basename(first).replace(/\.(exe|cmd|bat)$/i, "").toLowerCase();
-  const npmDir = path.join(path.dirname(process.execPath), "node_modules", "npm", "bin");
   if (base === "node") return { file: process.execPath, args: rest };
   if (base === "npm" || base === "npx") {
-    const cli = path.join(npmDir, `${base}-cli.js`);
-    return fs.existsSync(cli) ? { file: process.execPath, args: [cli, ...rest] } : null;
+    const cli = systemNpm(base, ORIGINAL_ENV.PATH ?? ORIGINAL_ENV.Path ?? "");
+    return { file: cli.file, args: [...cli.args, ...rest] };
   }
   if (/\.(cmd|bat)$/i.test(first)) return null;
   return { file: first, args: rest };

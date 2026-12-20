@@ -4,13 +4,15 @@ All notable changes. Format loosely follows [Keep a Changelog](https://keepachan
 
 ## Unreleased
 
+- Update vulnerable transitive dependencies. Desktop builds use the host npm during packaging. Projects launched with npm or npx require those commands on PATH.
+
 - Preserve held frames when a spoken line outlasts its scene and verify the video track duration after mixing. Ask for numbers and units in words when a voice is selected.
 
 - Add portrait (9:16) and square (1:1) promo layouts to the desktop app and CLI, including re-renders of saved sessions (#3).
 
 - Add optional English and Russian Silero narration, local voice installation, previews, cached scene audio, frame holds and matching subtitle exports (#9).
 
-- Add native desktop packaging with bundled Node.js, npm, Chromium and rendering tools. Packaged apps store sessions in the user's profile (#5).
+- Add native desktop packaging with bundled Node.js, Chromium and rendering tools. Packaged apps store sessions in the user's profile (#5).
 
 - Model comparison: Qwen 3.5 4B vs Gemma 4 E2B / E4B (`docs/benchmarks/`), and `scripts/bench-models.cjs` to compare any models on the same scenario.
 - Small models are more robust: malformed plan JSON is repaired and retried once; models without a thinking mode no longer fail the background step; over-long titles and captions are cut at a word boundary.
