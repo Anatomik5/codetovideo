@@ -1,3 +1,4 @@
+import {outputAspect, videoSize, type Aspect} from "../src/video-size";
 import {findBinary} from "./media-tools";
 import {execFileSilentSync} from "./exec-silent";
 import OpenAI from "openai";
@@ -102,7 +103,7 @@ export interface PipelineOptions {
   editPrompt?: string | null;
   /** Rebuild the final video from saved clips + manifest without launching a browser. */
   reRenderOnly?: boolean;
-  /** Output height in pixels, 480 or higher (default 720). */
+  /** Output short edge in pixels, 480 or higher (default 720). */
   quality?: number | string;
   /** Background generation: auto | generate (model draws) | motif (model picks). */
   backdropMode?: string;
@@ -110,6 +111,7 @@ export interface PipelineOptions {
   launchCommand?: string;
   /** Video format: demo | promo. */
   format?: string;
+  aspect?: string;
   /** Developer aid: stop the browser agent after this many steps (quick smoke tests). */
   maxSteps?: number;
   /** Developer aid: record and save the session, skip the Remotion render. */
@@ -153,6 +155,7 @@ interface CliConfig {
   quality: string | null;
   backdropMode: string | null;
   format: string | null;
+  aspect: string | null;
   launchCommand: string | null;
 }
 
@@ -178,6 +181,7 @@ function parseCli(argv: string[]): CliConfig {
     quality: null,
     backdropMode: null,
     format: null,
+    aspect: null,
     launchCommand: null,
   };
 
@@ -212,6 +216,7 @@ function parseCli(argv: string[]): CliConfig {
     else if (arg === "--no-render") config.noRender = true;
     else if (arg === "--quality") config.quality = next() ?? null;
     else if (arg === "--backdrop") config.backdropMode = next() ?? null;
+    else if (arg === "--aspect") config.aspect = next() ?? "";
     else if (arg === "--format") config.format = next() ?? null;
     else if (arg === "--launch") config.launchCommand = next() ?? null;
   }
@@ -1561,7 +1566,7 @@ async function probeVideoDuration(file: string): Promise<number | null> {
 
 const VIEWPORT = { width: 1280, height: 720 };
 
-/** Output heights offered to users. Anything from 480 upwards is accepted; width follows 16:9 (even number). */
+/** Supported short-edge resolutions. */
 const MIN_QUALITY = 480;
 const MAX_QUALITY = 2160;
 export function normalizeQuality(v: unknown): number {
@@ -1569,7 +1574,7 @@ export function normalizeQuality(v: unknown): number {
   if (!Number.isFinite(n) || n <= 0) return 720;
   return Math.min(MAX_QUALITY, Math.max(MIN_QUALITY, n));
 }
-export const qualityWidth = (height: number) => 2 * Math.round((height * 16) / 9 / 2);
+export const qualityWidth = (height: number) => videoSize(height).width;
 
 async function finalizeCaptureWithFfmpeg(
   rawPath: string,
@@ -2481,7 +2486,7 @@ async function recordWebUi(args: {
   replay?: RecordedAction[];
   /** Hard cap on AI-driven steps (used by single-scene re-shoot). */
   stepBudget?: number;
-  /** Output height (480+). Browser capture runs at a matching device scale factor so detail is real, not upscaled. */
+  /** Output short edge (480+). Browser capture runs at a matching device scale factor so detail is real, not upscaled. */
   quality?: number;
 }): Promise<RecordResult> {
   const { url: urlToRecord, prompt: promptText, uploadFiles, requestedTheme, beats, pacing } = args;
@@ -2949,8 +2954,6 @@ async function waitForAppUrl(
   return null;
 }
 
-/** All renders use 1280x720 (the 1920x1080 layout is scaled inside the composition) so partial renders can be spliced with `-c copy`. */
-
 async function renderVideo(propsPath: string, outPath: string, concurrency = 4, frames?: { from: number; to: number }, composition = "DemoScene") {
   // Run the Remotion CLI with the current node binary directly: no cmd.exe, no npx shim, no console window.
   const cli = path.resolve("node_modules", "@remotion", "cli", "remotion-cli.js");
@@ -3013,10 +3016,11 @@ interface SessionManifest {
   outroLine: string;
   introSec: number;
   outroSec: number;
-  /** Output height in pixels (width follows 16:9). */
+  /** Output short edge in pixels. */
   quality?: number;
   backdropMode?: BackdropMode;
   format?: VideoFormat;
+  aspect?: Aspect;
   artDirection: ArtDirection;
   pacing: PacingConfig;
   record: {
@@ -3168,6 +3172,7 @@ function propsFromManifest(m: SessionManifest, base: Record<string, any>, uiUsed
     outroSec: m.outroSec,
     outHeight: normalizeQuality(m.quality),
     format: normalizeFormat(m.format),
+    aspect: outputAspect(m.format, m.aspect),
     focusPoints: m.scenes.flatMap((sc) =>
       sc.actions
         .filter((a) => a.rect)
@@ -3263,8 +3268,8 @@ export function planPartialRender(
   }
 
   const geo = probes.probeVideoGeometry(outPath);
-  const wantH = normalizeQuality(newProps.outHeight);
-  if (!geo || geo.height !== wantH || geo.width !== qualityWidth(wantH)) return no(`previous video is not ${qualityWidth(wantH)}x${wantH}`);
+  const {width, height} = videoSize(normalizeQuality(newProps.outHeight), outputAspect(newProps.format, newProps.aspect));
+  if (!geo || geo.height !== height || geo.width !== width) return no(`previous video is not ${width}x${height}`);
   const fps = Number(newProps.fps) || CAPTURE_FPS;
   const total = Number(newProps.durationInFrames);
   const introFrames = Math.max(1, Math.round(Number(newProps.introSec) * fps));
@@ -3595,6 +3600,7 @@ async function runEdit(options: PipelineOptions): Promise<PipelineResult> {
     manifest.format = normalizeFormat(options.format);
     Object.assign(manifest, formatTimings(manifest.format));
   }
+  manifest.aspect = outputAspect(manifest.format, options.aspect ?? (manifest.format === "promo" ? manifest.aspect : undefined));
   const hasEdit = options.editScene !== undefined && options.editScene !== null && String(options.editScene).trim() !== "";
   const editPrompt = (options.editPrompt || "").trim();
   let partialScene: SceneManifestEntry | null = null;
@@ -3720,6 +3726,7 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
     return runEdit(options);
   }
 
+  const aspect = outputAspect(normalizeFormat(options.format), options.aspect);
   const startedAt = new Date().toISOString();
   const pipelineStart = Date.now();
   const promptText = (options.prompt || "").trim() || DEFAULT_PROMPT;
@@ -3855,6 +3862,7 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
       quality: normalizeQuality(options.quality),
       backdropMode,
       format: normalizeFormat(options.format),
+      aspect,
       artDirection: scenario.artDirection,
       pacing: scenario.pacing,
       record: {
@@ -3920,7 +3928,7 @@ async function cliMain() {
   if (!editMode && !config.filePath && !config.url) {
     console.error(
       "Usage: npx ts-node scripts/demo-pipeline.ts --file <repo-or-file> [--url <app-url>] [--prompt <text>] " +
-      "[--upload <file>]... [--model <name>] [--base-url <url>] [--api-key <key>] [--theme auto|dark|light] [--port <n>]\n" +
+      "[--upload <file>]... [--model <name>] [--base-url <url>] [--api-key <key>] [--format demo|promo] [--aspect 16:9|9:16|1:1] [--theme auto|dark|light] [--port <n>]\n" +
       "Edit: --project-dir <session> | --session <id>  --edit-scene <n|id> --edit-prompt \"...\"  [--re-render-only]",
     );
     process.exitCode = 1;
@@ -3948,6 +3956,7 @@ async function cliMain() {
     quality: config.quality ?? undefined,
     backdropMode: config.backdropMode ?? undefined,
     format: config.format ?? undefined,
+    aspect: config.aspect ?? undefined,
     launchCommand: config.launchCommand ?? undefined,
   });
 

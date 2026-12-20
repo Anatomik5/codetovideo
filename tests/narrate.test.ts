@@ -25,6 +25,8 @@ test("fractional holds round up and accumulate at original cut points", () => {
   const timeline = planNarration(source,[2.001,3]);
   assert.deepEqual(timeline.scenes.map(s => [s.cut,s.hold]), [[108,1],[168,30]]);
   assert.equal(timeline.scenes[1].endSec,151/30);
+  assert.equal(videoFilters(timeline).at(-1),
+    "[part0][part1][part2]concat=n=3:v=1:a=0,setpts=N/(30*TB)[v]");
 });
 
 test("reject missing audio and invalid durations", () => {
