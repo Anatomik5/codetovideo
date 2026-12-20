@@ -6,6 +6,8 @@ contextBridge.exposeInMainWorld("ctv", {
   pick: (kind) => ipcRenderer.invoke("dialog:pick", kind),
   ollamaModels: (baseUrl) => ipcRenderer.invoke("ollama:models", baseUrl),
   session: () => ipcRenderer.invoke("session:get"),
+  voiceReady: (speaker) => ipcRenderer.invoke("voice:ready", speaker),
+  mediaUrl: (file) => ipcRenderer.invoke("media:url", file),
   run: (req) => ipcRenderer.invoke("run:start", req),
   stop: () => ipcRenderer.invoke("run:stop"),
   reveal: (p) => ipcRenderer.invoke("shell:reveal", p),

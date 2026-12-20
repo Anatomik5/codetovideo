@@ -11,7 +11,7 @@ CTV works end to end on the author's machine, with a small local model, on one r
 - **Button-role detection costs LLM latency** (cached per label; the first screen is classified in an unrecorded warm-up pass). A faster or non-LLM signal would help, as long as it stays language-free.
 - **Re-shoot of a single scene** can show a small cursor / scroll jump at the cut.
 - **Recording tops out at what Chromium's screencast gives us** (real device-scale capture works, but 4K is slow and heavy).
-- **No hosted CI.** Checks run locally (`npm run check`). A GitHub Actions workflow is kept in `docs/ci.yml.example`. The [desktop smoke test](docs/desktop-build.md) runs the packaged app against `examples/hello-wizard` with local Ollama.
+- Run `npm run check` locally. The manual desktop workflow builds Windows, macOS and Linux packages and checks [voice controls](docs/desktop-build.md).
 - **Remotion's license** is not plain MIT (see [THIRD_PARTY.md](THIRD_PARTY.md)). Companies above a small size need a paid license. An alternative renderer would remove that constraint.
 
 ## Ideas
@@ -21,7 +21,7 @@ CTV works end to end on the author's machine, with a small local model, on one r
 - 🙋 **Packaging:** [build and test](docs/desktop-build.md) the unsigned desktop packages, especially on macOS and Linux.
 - 🙋 **Docker image** that runs the pipeline headless with a local model sidecar.
 - ✅ **Unit tests for scene planning, the partial-render planner and scene editing** (thanks TONstories, #12, and avaldivieso-meraki, #17).
-- **Optional narration with a free local TTS** (opt-in, off by default, keeping the "no paid service" rule): design discussion in #9. Background music is a later question.
+- [Local voice-over](docs/narration.md) is available in English and Russian. Help test timing, language coverage and native packaging (#9).
 - **Better scene planning from a user's own storyboard** (a Markdown outline instead of one prompt).
 - **Pluggable "format" API** so formats can live outside the core.
 - 🙋 **Runtimes without an OpenAI-compatible API** (for example LiteRT-LM builds of Gemma 4): a small bridge ([#15](https://github.com/Anatomik5/codetovideo/issues/15)).

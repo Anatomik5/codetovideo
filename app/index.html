@@ -88,6 +88,30 @@
     <div class="hint">Any OpenAI-compatible endpoint works. Ollama is started automatically if it is installed but not running.</div>
   </section>
 
+  <section id="voicePanel">
+    <h2>Voice-over</h2>
+    <div class="row">
+      <label>Language and voice
+        <select id="voice">
+          <option value="">Off · Silent video</option>
+          <optgroup label="English">
+            <option value="en_10">English · Female · 10</option>
+            <option value="en_30">English · Male · 30</option>
+          </optgroup>
+          <optgroup label="Russian">
+            <option value="xenia">Русский · Ксения</option>
+            <option value="eugene">Русский · Евгений</option>
+          </optgroup>
+        </select>
+      </label>
+      <button class="btn hidden" id="install">Install voices</button>
+      <button class="btn hidden" id="preview">▶ Preview</button>
+      <button class="btn hidden" id="voiceApply">Apply to last video</button>
+    </div>
+    <div class="hint" id="voiceHint"></div>
+    <audio id="sample" class="hidden" controls></audio>
+  </section>
+
   <!-- Create -->
   <div id="view-create" class="wrap" style="max-width:none;padding:0">
     <section>
@@ -128,8 +152,8 @@
       <h2>Prompt</h2>
       <textarea id="prompt" placeholder="Show the full workflow from upload to export, in English, scroll slowly, industrial style with a crane in the background…"></textarea>
       <div class="row" style="justify-content:space-between;align-items:center">
-        <div class="status"><span class="dot" id="dot"></span><span id="statusText">Idle</span></div>
-        <div class="row"><button class="btn danger hidden" id="stop">Stop</button><button class="btn primary" id="generate">Generate video</button></div>
+        <span class="hint">The selected voice sets the caption language.</span>
+        <button class="btn primary" id="generate">Generate video</button>
       </div>
     </section>
   </div>
@@ -152,7 +176,11 @@
 
   <!-- Output -->
   <section id="outputSec">
-    <h2>Output</h2>
+    <div class="row" style="align-items:center;justify-content:space-between">
+      <h2>Output</h2>
+      <div class="status" role="status"><span class="dot" id="dot"></span><span id="statusText">Idle</span></div>
+      <button class="btn danger hidden" id="stop">Stop</button>
+    </div>
     <video id="player" controls class="hidden"></video>
     <div class="row hidden" id="outActions" style="align-items:center"><button class="btn" id="reveal">Show in folder</button><select id="subtitleFormat" aria-label="Subtitle format"><option value="srt">SRT</option><option value="vtt">WebVTT</option></select><button class="btn" id="subs">Export subtitles</button><span class="hint" id="outStatus"></span></div>
     <details open><summary>Log</summary><pre id="log"></pre></details>
@@ -179,16 +207,32 @@ let busy = false;
 
 function settings() {
   return {
+    voice: $("voice").value,
     provider: $("provider").value, model: $("model").value, baseUrl: $("baseUrl").value, apiKey: $("apiKey").value,
     file: $("file").value, url: $("url").value, theme: $("theme").value, quality: $("quality").value, format: $("format").value, backdrop: $("backdrop").value, prompt: $("prompt").value, uploads,
   };
 }
 const save = () => window.ctv.saveSettings(settings());
 
-function setStatus(kind, text) { $("dot").className = "dot " + kind; $("statusText").textContent = text; }
+function setStatus(kind, text) {
+  $("dot").className = "dot " + kind; $("statusText").textContent = text;
+  if (kind === "err" || kind === "run") $("outputSec").scrollIntoView({block:"nearest"});
+}
+async function updateVoice() {
+  const voice = $("voice").value;
+  const ready = voice && await window.ctv.voiceReady(voice);
+  if (voice !== $("voice").value) return;
+  $("install").classList.toggle("hidden", !voice || ready);
+  $("preview").classList.toggle("hidden", !ready);
+  $("voiceApply").classList.toggle("hidden", !lastOut || Boolean(voice && !ready));
+  $("voiceApply").textContent = voice ? "Apply to last video" : "Use silent original";
+  $("voiceHint").textContent = !voice ? "No narration. Original recordings are always kept." :
+    ready ? "Ready offline. Existing videos use their current captions. Choose a matching language." :
+    "Install both voices for this language. The first download includes Python, CPU speech tools and FFmpeg (about 400–500 MB).";
+}
 function setBusy(b) {
   busy = b;
-  for (const id of ["generate", "applyEdit", "rerender"]) $(id).disabled = b;
+  for (const id of ["generate", "applyEdit", "rerender", "voice", "install", "preview", "voiceApply", "subs"]) $(id).disabled = b;
   $("stop").classList.toggle("hidden", !b);
 }
 function renderUploads() {
@@ -235,9 +279,10 @@ async function loadScenes() {
     $("scenes").appendChild(d);
   }
 }
-function showVideo(p, stamp) {
+async function showVideo(p, stamp) {
   lastOut = p;
-  const url = "file:///" + p.replace(/\\/g, "/") + "?t=" + (stamp || Date.now());
+  updateVoice();
+  const url = await window.ctv.mediaUrl(p) + "?t=" + (stamp || Date.now());
   $("player").src = url; $("player").classList.remove("hidden"); $("outActions").classList.remove("hidden");
 }
 function appendLog(t) { const l = $("log"); l.textContent += t; l.scrollTop = l.scrollHeight; }
@@ -245,7 +290,7 @@ function appendLog(t) { const l = $("log"); l.textContent += t; l.scrollTop = l.
 async function start(mode) {
   if (busy) return;
   const cfg = settings();
-  if (!cfg.model.trim()) return setStatus("err", "Enter a model name");
+  if (["create","edit"].includes(mode) && !cfg.model.trim()) return setStatus("err", "Enter a model name");
   if (mode === "create" && !cfg.file.trim() && !cfg.url.trim()) return setStatus("err", "Choose a project or a URL");
   if (mode === "edit") {
     if (!selectedScene) return setStatus("err", "Select a scene");
@@ -253,17 +298,29 @@ async function start(mode) {
     cfg.editScene = selectedScene; cfg.editPrompt = $("editPrompt").value;
   }
   $("log").textContent = "";
-  const r = await window.ctv.run({ mode, cfg });
-  if (!r.ok) return setStatus("err", r.error);
+  $("sample").pause();
+  $("player").pause();
   setBusy(true);
-  setStatus("run", mode === "create" ? "Generating… this takes a few minutes" : "Applying…");
+  setStatus("run", ({create:"Generating video…",install:"Installing voices…",preview:"Preparing sample…",voice:"Updating voice-over…"})[mode] || "Applying…");
+  try {
+    await save();
+    const r = await window.ctv.run({ mode, cfg });
+    if (!r.ok) { setBusy(false); setStatus("err", r.error); }
+  } catch (e) { setBusy(false); setStatus("err", e.message); }
 }
 
 window.ctv.onLog(appendLog);
 window.ctv.onDone(async (info) => {
   setBusy(false);
-  if (info.code === 0) { setStatus("ok", "Done"); showVideo(info.outPath); loadScenes(); }
-  else setStatus("err", "Failed — see log");
+  await updateVoice();
+  if (info.code !== 0) { setStatus("err", "Failed — see log"); return loadScenes(); }
+  setStatus("ok", info.mode === "install" ? "Voices installed" : "Done");
+  if (info.sample) {
+    $("sample").src = info.sample;
+    $("sample").classList.remove("hidden");
+    $("voicePanel").scrollIntoView({block:"nearest"});
+    await $("sample").play().catch(() => {});
+  } else if (info.outPath) loadScenes();
 });
 
 $("provider").onchange = () => { applyPreset(false); save(); };
@@ -273,6 +330,10 @@ $("pickFolder").onclick = async () => { const [p] = await window.ctv.pick("folde
 $("pickFile").onclick = async () => { const [p] = await window.ctv.pick("file"); if (p) { $("file").value = p; save(); } };
 $("addUpload").onclick = async () => { const ps = await window.ctv.pick("files"); uploads.push(...ps); renderUploads(); save(); };
 $("generate").onclick = () => start("create");
+$("voice").onchange = () => { $("sample").pause(); $("sample").classList.add("hidden"); save(); updateVoice(); };
+$("preview").onclick = () => start("preview");
+$("install").onclick = () => start("install");
+$("voiceApply").onclick = () => start("voice");
 $("applyEdit").onclick = () => start("edit");
 $("rerender").onclick = () => start("rerender");
 $("stop").onclick = () => { window.ctv.stop(); setBusy(false); setStatus("err", "Stopped"); };
@@ -288,6 +349,8 @@ $("tab-edit").onclick = () => showTab("edit");
 
 (async () => {
   const s = await window.ctv.loadSettings();
+  $("voice").value = s.voice || "";
+  updateVoice();
   $("provider").value = s.provider || "ollama";
   applyPreset(false);
   if (s.model) $("model").value = s.model;
