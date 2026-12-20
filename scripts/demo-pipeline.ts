@@ -1,6 +1,8 @@
+import {findBinary} from "./media-tools";
+import {execFileSilentSync} from "./exec-silent";
 import OpenAI from "openai";
 import dotenv from "dotenv";
-import { exec as rawExec, execFile as rawExecFile, execFileSync as rawExecFileSync, execSync as rawExecSync, spawn as rawSpawn, type ChildProcess } from "child_process";
+import { exec as rawExec, execFile as rawExecFile, execSync as rawExecSync, spawn as rawSpawn, type ChildProcess } from "child_process";
 import fs from "fs";
 import path from "path";
 import http from "http";
@@ -25,11 +27,6 @@ dotenv.config();
 /** Run a shell command line synchronously and silently. */
 function runSilentSync(cmd: string, opts: any = {}): any {
   return rawExecSync(cmd, { windowsHide: true, ...opts });
-}
-
-/** Run a binary directly (no shell) synchronously and silently. */
-function execFileSilentSync(file: string, args: string[], opts: any = {}): any {
-  return rawExecFileSync(file, args, { windowsHide: true, ...opts });
 }
 
 /** Spawn a process silently. Same signature as child_process.spawn. */
@@ -1545,26 +1542,6 @@ ${keyFilesText}`,
 /* ------------------------------------------------------------------ */
 /* FFmpeg & Video Probing                                              */
 /* ------------------------------------------------------------------ */
-
-function findBinary(name: "ffmpeg" | "ffprobe"): string | null {
-  const ext = process.platform === "win32" ? ".exe" : "";
-  const candidates = [
-    path.resolve(`node_modules/@remotion/compositor-win32-x64-msvc/${name}${ext}`),
-    path.resolve(`node_modules/@remotion/compositor-darwin-arm64/${name}`),
-    path.resolve(`node_modules/@remotion/compositor-darwin-x64/${name}`),
-    path.resolve(`node_modules/@remotion/compositor-linux-x64-gnu/${name}`),
-    path.resolve(`node_modules/@remotion/compositor-linux-x64-musl/${name}`),
-  ];
-  for (const c of candidates) {
-    if (fs.existsSync(c)) return c;
-  }
-  try {
-    const out = execFileSilentSync(process.platform === "win32" ? "where" : "which", [name], { encoding: "utf8" }) as string;
-    return out.split(/\r?\n/)[0]?.trim() || null;
-  } catch {
-    return null;
-  }
-}
 
 async function probeVideoDuration(file: string): Promise<number | null> {
   const ffprobe = findBinary("ffprobe");

@@ -4,11 +4,11 @@
 
 # CTV · CodeToVideo
 
-**Point it at any web app, write one sentence, get a demo or promo video. The AI directs; a real program records. Free, fully local, no audio.**
+**Point it at any web app, write one sentence, get a demo or promo video. The AI directs; a real program records. Local recording with optional English and Russian narration.**
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 ![Status: alpha](https://img.shields.io/badge/status-alpha-orange)
-![Node 20+](https://img.shields.io/badge/node-20%2B-339933)
+![Node 22.22.2](https://img.shields.io/badge/node-22.22.2-339933)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
 [Quick start](#quick-start) · [Formats](#formats-backgrounds-quality) · [How it works](#how-it-works) · [Honest status](#honest-status) · [**Help wanted**](#help-wanted) · [Manual](docs/MANUAL.md)
@@ -42,7 +42,7 @@ You bring **any OpenAI-compatible LLM**: a free API key, or a small model on you
 - **One prompt, one `.mp4`.** Say the language in the prompt ("in English", "на русском", "auf Deutsch") and titles/captions follow.
 - **Two formats:** a *demo* walkthrough and a *corporate-promo* look with camera moves and call-outs. [Details](#formats-backgrounds-quality).
 - **480p to 4K**, genuinely sharper at higher settings.
-- **Runs entirely on your machine, even in a closed environment.** With a local model nothing ever leaves your computer: no cloud, no telemetry, no stock/TTS/image APIs. Demo and promo videos of an internal or private app are fine to make offline, even on a small model.
+- **Runs entirely on your machine, even in a closed environment.** After initial setup, use a local model with a local app for offline generation: no cloud, no telemetry, no stock/TTS/image APIs. Demo and promo videos of an internal or private app are fine to make offline, even on a small model.
 - **Self-healing local Ollama.** If it is installed but not running, CTV starts it and keeps the model warm.
 - **Language-free navigation.** No per-site selectors, button texts or word lists in the code. DOM / ARIA / geometry decide *how* to act, your LLM decides what a button *means*.
 - **Multi-step uploads.** Several `--upload` files are fed to the app one per step, in order.
@@ -54,7 +54,7 @@ You bring **any OpenAI-compatible LLM**: a free API key, or a small model on you
 
 ### Desktop packages
 
-If you have a desktop build, run the Windows installer, drag the macOS app from the DMG into Applications, or make the Linux AppImage executable and run it. These early builds are unsigned. The macOS and Linux packages still need testing.
+If you have a desktop build, run the Windows installer, drag the macOS app from the DMG into Applications, or make the Linux AppImage executable and run it. These early builds are unsigned. Voice controls have been exercised on Windows x64 and Ubuntu x64 under WSL. macOS still needs native verification.
 
 The package includes Node.js, npm, Chromium, FFmpeg and the renderer. Choose a local Ollama model or configure an OpenAI-compatible endpoint in the app. A project you launch still needs its own dependencies and runtime. You can also enter the URL of a running web app.
 
@@ -62,7 +62,7 @@ Installed builds keep sessions under Electron's user data folder in `out/session
 
 ### Run from source
 
-Requirements: **Node.js 20+** (22 recommended). For the free local route, install [Ollama](https://ollama.com).
+Requirements: **Node.js 22.22.2+**. For the free local route, install [Ollama](https://ollama.com).
 
 ```bash
 git clone https://github.com/Anatomik5/codetovideo.git
@@ -112,7 +112,7 @@ Already running app? Use `--url http://localhost:3000` instead of `--file`. Free
 | | `motif` (default for local models) | The model only *picks* a motif family (circuit, lattice, waves, skyline, constellation); the built-in generator draws it. Fast, ideal for small models. |
 | `--quality` | `480` … `2160` | Output height in px (default 720). The browser is captured at a matching real device scale factor, so higher is sharper, and slower. |
 
-Both formats are **silent** by design.
+Both formats start silent. For optional local narration choose **Voice-over** in the desktop app, click **Install voices**, then **Preview**. English and Russian each have two voices. The [voice guide](docs/narration.md) covers offline use, changing voices and CLI options.
 
 ## Editing a scene
 
@@ -192,8 +192,8 @@ Short version: `qwen3.5:4b` or `gemma4:e2b` with `--backdrop motif` for speed an
 - **Slow on CPU.** A ~75 s video at 720p takes a few minutes to render; 1080p and above take much longer.
 - **Remotion's license is not plain MIT.** Companies above a small size need a paid license. See [THIRD_PARTY.md](THIRD_PARTY.md). "Free" here means *no per-use fees*, not "no license terms anywhere".
 - **Quality bar of the output** is "decent first cut", not a replacement for a human editor.
-- **Tests:** 26 unit tests (helpers, backdrops, subtitles, scene planning, partial-render planning, scene editing) plus a type check (`npm run check`). A [local end-to-end check](docs/desktop-build.md) exercises the packaged app. No hosted CI yet.
-- **No audio / narration.** Out of scope for now.
+- **Tests:** Run `npm run check` for type checking and unit tests. The [desktop checks](docs/desktop-build.md) exercise packaged video generation and voice controls. A manual GitHub Actions workflow builds native packages.
+- **Narration** reads scene captions. It does not translate existing videos or add background music.
 
 If any of this bites you, [open a run report](https://github.com/Anatomik5/codetovideo/issues/new?template=run_report.yml): that is exactly the feedback the project needs.
 
@@ -207,14 +207,14 @@ I built CTV alone because I was annoyed, and it has outgrown what one person on 
 - 🙋 Improve **scene planning prompts** and **caption quality** for small models.
 - 🙋 More promo templates, vertical (9:16) formats ([#3](https://github.com/Anatomik5/codetovideo/issues/3)), desktop package testing ([#5](https://github.com/Anatomik5/codetovideo/issues/5)), Docker image.
 - 🙋 Small, well-scoped tasks: runtimes without an OpenAI-compatible API ([#15](https://github.com/Anatomik5/codetovideo/issues/15)), predictable pacing ([#16](https://github.com/Anatomik5/codetovideo/issues/16)).
-- Design discussion: a **free local TTS** option and an alternative renderer without Remotion's license constraint.
+- Help test local voices on different platforms and explore an alternative renderer without Remotion's license constraint.
 
 The full list with context is in [ROADMAP.md](ROADMAP.md); ground rules are in [CONTRIBUTING.md](CONTRIBUTING.md). Small PRs and honest bug reports are equally welcome. ⭐ A star helps others find the project.
 
 ## Security and privacy
 
 - CTV **launches your app and clicks through it like a user.** Do not point it at systems with real data or side effects.
-- Repo excerpts and page labels go **only to the LLM endpoint you configure.** Local model = nothing leaves your machine. No telemetry, no other network calls.
+- Repo excerpts and page labels go **only to the LLM endpoint you configure.** Optional voice setup downloads tools and models. Narration runs locally. No telemetry.
 - Model-proposed start commands are **ignored unless they are a plain call to a known dev runtime** (python, node, npm, uvicorn, cargo, ...). Use `--launch` for anything else. Treat untrusted repositories as untrusted code anyway.
 - The desktop app stores your API key encrypted with the OS keychain when available.
 
@@ -230,7 +230,7 @@ Details and how to report a vulnerability: [SECURITY.md](SECURITY.md).
 
 **Which model should I use?** Start with `qwen3.5:4b` via Ollama (what it was built on). For better plans and captions use a stronger model; for the demo background, pick `--backdrop generate` with strong models or `motif` with small ones.
 
-**Can it narrate?** Not yet; videos are silent by design for now.
+**Can it narrate?** Yes. [Install a voice pack](docs/narration.md) and choose a voice before generation, or apply a matching voice to the last video.
 
 **My app needs a login.** Not supported out of the box. Run the app logged in or with a demo account via `--url`, and tell us how it went.
 

@@ -6,7 +6,7 @@
 
 ## 1. Установка (один раз)
 
-1. Установи **Node.js 20+** (лучше 22) (<https://nodejs.org>).
+1. Установи **Node.js 22.22.2+** (<https://nodejs.org>).
 2. *(Бесплатная локальная модель)* Установи **Ollama** (<https://ollama.com>), затем в терминале: `ollama pull qwen3.5:4b`.
 3. В папке проекта выполни `npm install` (скачает Electron и Chromium, несколько минут).
 

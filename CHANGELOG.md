@@ -4,6 +4,8 @@ All notable changes. Format loosely follows [Keep a Changelog](https://keepachan
 
 ## Unreleased
 
+- Add optional English and Russian Silero narration, local voice installation, previews, cached scene audio, frame holds and matching subtitle exports (#9).
+
 - Add native desktop packaging with bundled Node.js, npm, Chromium and rendering tools. Packaged apps store sessions in the user's profile (#5).
 
 - Model comparison: Qwen 3.5 4B vs Gemma 4 E2B / E4B (`docs/benchmarks/`), and `scripts/bench-models.cjs` to compare any models on the same scenario.

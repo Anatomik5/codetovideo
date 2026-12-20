@@ -2,13 +2,16 @@
 const { app, BrowserWindow, ipcMain, dialog, shell, Menu, safeStorage } = require("electron");
 const path = require("path");
 const fs = require("fs");
+const { pathToFileURL } = require("node:url");
 const { spawn: rawSpawn } = require("child_process");
 
 // Every child process is spawned hidden (windowsHide) so no console window ever appears on Windows.
 const spawn = (cmd, args, opts = {}) => rawSpawn(cmd, args, { windowsHide: true, ...opts });
 
 const ROOT = app.isPackaged ? path.join(process.resourcesPath, "pipeline") : path.resolve(__dirname, "..");
-const DATA = app.isPackaged ? app.getPath("userData") : ROOT;
+const { runtime, voicePaths } = require(path.join(ROOT, "scripts", "voices.cjs"));
+const VOICES = app.getPath("userData");
+const DATA = app.isPackaged ? app.getPath("userData") : process.env.CTV_DATA_DIR || ROOT;
 const TS_NODE = path.join(ROOT, "node_modules", "ts-node", "dist", "bin.js");
 const SESSIONS = path.join(DATA, "out", "sessions");
 const nodeBin = () => app.isPackaged
@@ -106,18 +109,34 @@ ipcMain.handle("ollama:models", async (_e, baseUrl) => {
   }
 });
 
+function outputDir(dir) {
+  const narrated = path.join(dir, "narrated");
+  try {
+    const active = JSON.parse(fs.readFileSync(path.join(narrated, "active.json"), "utf8"));
+    if (active.voice && active.source === fs.statSync(path.join(dir, "final.mp4")).mtimeMs &&
+        fs.existsSync(path.join(narrated, "final.mp4"))) return narrated;
+  } catch { /* Silent or legacy session. */ }
+  return dir;
+}
+
+ipcMain.handle("voice:ready", (_e, speaker) => Boolean(runtime(VOICES, speaker)));
+ipcMain.handle("media:url", (_e, file) => pathToFileURL(file).href);
 ipcMain.handle("session:get", () => {
   const dir = latestSession();
   if (!dir) return null;
   try {
     const m = JSON.parse(fs.readFileSync(path.join(dir, "manifest.json"), "utf8"));
+    const output = outputDir(dir);
+    const video = path.join(output, "final.mp4");
+    const timing = output === dir ? m : JSON.parse(fs.readFileSync(path.join(output,"timing.json"), "utf8"));
     return {
       dir,
       id: m.id,
       videoTitle: m.videoTitle,
-      outPath: fs.existsSync(path.join(dir, "final.mp4")) ? path.join(dir, "final.mp4") : m.outPath,
-      scenes: m.scenes.map((s) => ({ id: s.id, index: s.index, title: s.title, caption: s.caption, durationSec: s.durationSec })),
-      mtime: fs.statSync(path.join(dir, "manifest.json")).mtimeMs,
+      outPath: fs.existsSync(video) ? video : m.outPath,
+      scenes: m.scenes.map((s,i) => ({ id: s.id, index: s.index, title: s.title, caption: s.caption,
+        durationSec: timing.scenes[i].endSec - timing.scenes[i].startSec })),
+      mtime: fs.statSync(fs.existsSync(video) ? video : path.join(dir,"manifest.json")).mtimeMs,
     };
   } catch {
     return null;
@@ -130,7 +149,8 @@ ipcMain.handle("subtitles:export", async (_e, saveTo, format = "srt") => {
   if (format !== "srt" && format !== "vtt") return { ok: false, error: "Unknown subtitle format." };
   const dir = latestSession();
   if (!dir) return { ok: false, error: "No saved session yet. Generate a video first." };
-  const source = path.join(dir, `final.${format}`);
+  const output = outputDir(dir);
+  const source = path.join(output, `final.${format}`);
   try {
     let target = saveTo;
     if (!target) {
@@ -148,7 +168,7 @@ ipcMain.handle("subtitles:export", async (_e, saveTo, format = "srt") => {
       if (path.resolve(source) !== path.resolve(target)) fs.copyFileSync(source, target);
     } else {
       await new Promise((resolve, reject) => {
-        const args = [TS_NODE, "scripts/save-subtitle.ts", path.join(dir, "manifest.json"), format, target];
+        const args = [TS_NODE, "scripts/save-subtitle.ts", path.join(output, output === dir ? "manifest.json" : "timing.json"), format, target];
         const c = spawn(nodeBin(), args, { cwd: ROOT, windowsHide: true, stdio: "ignore" });
         c.on("error", reject);
         c.on("exit", (code) => (code === 0 ? resolve() : reject(new Error("The subtitle exporter failed."))));
@@ -166,6 +186,17 @@ ipcMain.handle("run:stop", () => stopRun());
 ipcMain.handle("run:start", (_e, req) => {
   if (child) return { ok: false, error: "A job is already running." };
   const c = req.cfg || {};
+  const speaker = c.voice || "";
+  const setup = req.mode === "install";
+  const preview = req.mode === "preview";
+  const voiceOnly = req.mode === "voice";
+  let pack;
+  if (speaker || preview || setup) {
+    try { pack = voicePaths(VOICES, speaker); }
+    catch { return {ok:false, error:"Choose a voice first."}; }
+    if (!setup && !runtime(VOICES, speaker)) return {ok:false, error:"Install the selected voice pack first."};
+  }
+  const session = latestSession();
   const args = [TS_NODE, "scripts/demo-pipeline.ts"];
   const add = (k, v) => { if (v !== undefined && v !== null && String(v).trim() !== "") args.push(k, String(v)); };
 
@@ -180,9 +211,9 @@ ipcMain.handle("run:start", (_e, req) => {
     else add("--file", c.file);
     for (const u of c.uploads || []) add("--upload", u);
     add("--theme", c.theme || "auto");
-    add("--prompt", c.prompt);
-  } else {
-    const dir = latestSession();
+    add("--prompt", pack ? [c.prompt, "Write all scene titles and captions in " + pack.pack.language + ". Use concise, natural sentences for spoken narration."].filter(Boolean).join("\n") : c.prompt);
+  } else if (!setup && !preview) {
+    const dir = session;
     if (!dir) return { ok: false, error: "No saved session yet — generate a video first." };
     add("--project-dir", dir);
     if (req.mode === "edit") {
@@ -197,6 +228,9 @@ ipcMain.handle("run:start", (_e, req) => {
   // window, and every grandchild (python, npm, ffmpeg, chromium helpers …) inherits that invisible console instead of
   // opening its own visible one. electron.exe is a GUI process without a console, so its children would each flash one.
   const env = { ...process.env, FORCE_COLOR: "0" };
+  if (process.platform !== "win32") {
+    env.PATH = [env.PATH, "/opt/homebrew/bin", "/usr/local/bin", path.join(app.getPath("home"), ".local/bin")].filter(Boolean).join(path.delimiter);
+  }
   if (app.isPackaged) {
     env.CTV_DATA_DIR = DATA;
     env.PLAYWRIGHT_BROWSERS_PATH = path.join(ROOT, "browsers");
@@ -208,19 +242,46 @@ ipcMain.handle("run:start", (_e, req) => {
   if (c.apiKey) env.LLM_API_KEY = c.apiKey; // passed via env, never on the command line
 
   const send = (line) => win && !win.isDestroyed() && win.webContents.send("run:log", line);
-  send(`> ${req.mode}  (model ${c.model || "default"})\n`);
-  child = spawn(nodeBin(), args, { cwd: ROOT, env, windowsHide: true, detached: process.platform !== "win32" });
+  send(`> ${req.mode}  ${speaker || ""}\n`);
   const onData = (buf) => send(buf.toString().replace(/\x1b\[[0-9;]*[A-Za-z]/g, ""));
-  child.stdout.on("data", onData);
-  child.stderr.on("data", onData);
-  child.on("error", (err) => send(`Failed to start: ${err.message}\n`));
-  child.on("exit", (code) => {
+  function done(code, result = {}) {
     child = null;
-    const dir = latestSession();
-    let out = path.join(DATA, "out", "demo.mp4");
-    try { out = JSON.parse(fs.readFileSync(path.join(dir, "manifest.json"), "utf8")).outPath || out; } catch { /* ignore */ }
-    if (dir && fs.existsSync(path.join(dir, "final.mp4"))) out = path.join(dir, "final.mp4");
-    if (win && !win.isDestroyed()) win.webContents.send("run:done", { code, outPath: out });
-  });
+    if (win && !win.isDestroyed()) win.webContents.send("run:done", { code, mode:req.mode, ...result });
+  }
+  function launch(argv, next) {
+    if (argv !== args) {
+      delete env.LLM_API_KEY;
+      delete env.OPENAI_API_KEY;
+    }
+    const job = child = spawn(nodeBin(), argv, { cwd: ROOT, env, detached: process.platform !== "win32" });
+    job.stdout.on("data", onData);
+    job.stderr.on("data", onData);
+    job.on("error", (err) => send(`Failed to start: ${err.message}\n`));
+    job.on("close", code => {
+      if (child !== job) return;
+      if (code !== 0) return done(code);
+      try { next(); } catch (err) { send(err.message + "\n"); done(1); }
+    });
+  }
+  const voiceArgs = ["-r", "ts-node/register/transpile-only", setup ? "scripts/setup-voice.cjs" : "scripts/desktop-voice.cjs", VOICES, speaker];
+  function applyVoice(dir) {
+    const video = path.join(dir, "final.mp4");
+    const marker = path.join(dir, "narrated", "active.json");
+    if (!speaker) {
+      fs.rmSync(marker, {force:true});
+      return done(0, {outPath:video});
+    }
+    send("Preparing local narration...\n");
+    launch([...voiceArgs, dir], () => {
+      fs.writeFileSync(marker, JSON.stringify({voice:speaker, source:fs.statSync(video).mtimeMs}));
+      done(0, {outPath:path.join(dir, "narrated", "final.mp4")});
+    });
+  }
+  if (setup || preview) {
+    launch(voiceArgs, () => done(0, preview ? {sample:pathToFileURL(path.join(pack.root, speaker + ".wav")).href} : {}));
+  } else if (voiceOnly) {
+    if (!fs.existsSync(path.join(session,"final.mp4"))) return {ok:false, error:"Render a video first."};
+    applyVoice(session);
+  } else launch(args, () => applyVoice(req.mode === "create" ? latestSession() : session));
   return { ok: true };
 });
