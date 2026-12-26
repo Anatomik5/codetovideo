@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thank you! Please **redact API keys, private URLs and private data** in anything you paste.
+        Thank you! Please **redact API keys, private URLs, local paths and private data** in anything you paste. See the [run report guidance](https://github.com/Anatomik5/codetovideo/blob/main/docs/run-report.md) for a minimal example and a sanitized `stopReason`.
   - type: dropdown
     id: outcome
     attributes:
