@@ -1,0 +1,27 @@
+# Keep VCS metadata, local tools, credentials, recordings, and model weights out of the image.
+.git
+.github
+.vscode
+.idea
+node_modules
+dist
+build
+out
+public
+.env
+.env.*
+*.mp4
+*.srt
+*.vtt
+*.log
+*.pem
+*.key
+*.gguf
+*.pt
+*.bin
+*.safetensors
+*.onnx
+docs
+tests
+app
+start-app.*
