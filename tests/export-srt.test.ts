@@ -34,6 +34,38 @@ test("both files preserve scene boundaries and Unicode in an unspaced caption", 
   assert.equal(vtt, "WEBVTT\n\n" + srt.replace(/^\d+\n/gm, "").replace(/(\d{2}),(\d{3})/g, "$1.$2").replace("<&>", "&lt;&amp;&gt;"));
 });
 
+test("SRT and WebVTT reserve time for the last cue before an adjacent title", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ctv-subs-"));
+  t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
+  const a = "a".repeat(42);
+  const b = "b".repeat(42);
+  // The shared boundary rounds to 1.004 s only after adding the intro.
+  // Proportional timing alone would leave the final character no time.
+  const files = writeSubtitles(dir, {introSec: 1.0004, scenes: [
+    {startSec: 0, endSec: 0.0032, caption: a + a + b + b + "!", title: "Unused"},
+    {startSec: 0.0032, endSec: 0.0042, caption: "", title: "Next"},
+  ]});
+  assert.equal(fs.readFileSync(files.srt, "utf8"), [
+    "1", "00:00:01,000 --> 00:00:01,002", a, a, "",
+    "2", "00:00:01,002 --> 00:00:01,003", b, b, "",
+    "3", "00:00:01,003 --> 00:00:01,004", "!", "",
+    "4", "00:00:01,004 --> 00:00:01,005", "Next", "",
+  ].join("\n"));
+  assert.equal(fs.readFileSync(files.vtt, "utf8"), [
+    "WEBVTT", "",
+    "00:00:01.000 --> 00:00:01.002", a, a, "",
+    "00:00:01.002 --> 00:00:01.003", b, b, "",
+    "00:00:01.003 --> 00:00:01.004", "!", "",
+    "00:00:01.004 --> 00:00:01.005", "Next", "",
+  ].join("\n"));
+});
+
+test("rejects a scene too short to give each cue one millisecond", () => {
+  assert.throws(() => scenesToSrt({introSec: 0, scenes: [
+    {startSec: 0, endSec: 0.001, caption: "x".repeat(85), title: ""},
+  ]}), /too short/);
+});
+
 test("saving a missing subtitle format preserves edited session files", (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ctv-legacy-"));
   t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
