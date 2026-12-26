@@ -239,7 +239,7 @@ Short version: `qwen3.5:4b` or `gemma4:e2b` with `--backdrop motif` for speed an
 - **Tests:** Run `npm run check` for type checking and unit tests. The [desktop checks](docs/desktop-build.md) exercise packaged video generation and voice controls. A manual GitHub Actions workflow builds native packages.
 - **Narration** reads scene captions. It does not translate existing videos or add background music.
 
-If any of this bites you, [open a run report](https://github.com/Anatomik5/codetovideo/issues/new?template=run_report.yml): that is exactly the feedback the project needs.
+If any of this bites you, [open a run report](https://github.com/Anatomik5/codetovideo/issues/new?template=run_report.yml): that is exactly the feedback the project needs. The [run report guidance](docs/run-report.md) shows a minimal reproducible example and how to share a sanitized `stopReason`.
 
 ## Help wanted
 

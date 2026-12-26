@@ -4,7 +4,7 @@ Thanks for helping! CTV is young and needs more eyes, more machines and more app
 
 ## Ways to help (easiest first)
 
-1. **Try it on your app and tell us what happened.** Open an issue with the *Run report* template (worked or not, model, OS, where the agent got stuck).
+1. **Try it on your app and tell us what happened.** Open an issue with the *Run report* template (worked or not, model, OS, where the agent got stuck). See the [run report guidance](docs/run-report.md) for a minimal example.
 2. **Test on macOS / Linux.** The project is developed on Windows 11; other platforms are unverified.
 3. **Pick something from [ROADMAP.md](ROADMAP.md).** Items marked 🙋 *help wanted* are well scoped.
 4. **Improve the docs.** Typos, unclear steps, translations (see below).
