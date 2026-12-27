@@ -7,23 +7,28 @@ Use the [run report form](https://github.com/Anatomik5/codetovideo/issues/new?te
 Include the operating system, model and app version, the steps you took, what you expected and what actually happened:
 
 ```text
-OS: Windows 11, Node 22.14
-Model: Ollama qwen3.5:4b (or Gemini 2.5 Flash via OpenAI-compatible endpoint)
-App version: CTV 0.2.0 (desktop app or CLI)
+OS: Windows 11, Node 22.24.0
+Model: Ollama gemma4:e2b
+App version: CTV 0.2.0 CLI
 Steps:
-1. Start examples/hello-wizard and open http://localhost:3000.
-2. Record with the prompt "Show the CSV upload workflow" (for the CLI, pass `--upload examples/hello-wizard/sample.csv`).
-3. Upload examples/hello-wizard/sample.csv when the form asks for a file.
+1. From the repository root, run node examples/hello-wizard/server.js.
+2. With Ollama running and gemma4:e2b installed, run the command below in a second terminal at the repository root.
+3. Repeat with --max-steps 3 to reproduce an early stop.
 Expected result: A demo video of the full upload workflow, ending on the Results table with "Report exported."
-Actual result: The agent stops before the file chooser (a stopped run can still export a partial video depending on where it stopped).
+Actual result: The limited run stopped after three actions and exported a partial MP4.
+```
+
+```sh
+npm run demo -- --url http://localhost:3000 --upload examples/hello-wizard/sample.csv --model gemma4:e2b --base-url http://localhost:11434/v1 --quality 480 --backdrop motif --prompt "Show the CSV upload workflow from upload through analysis and report export."
 ```
 
 ## Sharing a sanitized stop reason
 
-When recording stops early, the log includes a `stopReason`. Keep its useful part and replace anything private before pasting it. Remove API keys and tokens, local paths and usernames, and private page text or URLs; use placeholders such as `<project>` or `https://demo.example.test/...` instead.
+When recording stops early, the log includes a `stopReason`. Keep the reason and remove API keys, tokens, local paths, usernames, private page text and private URLs. In this example from the three-step run, the original URL has been replaced with a placeholder.
 
 ```text
-stopReason: Stopped at https://demo.example.test/checkout: file upload failed (local file path removed)
+status: stopped
+stopReason: Stopped at https://demo.example.test/: capture step limit (3) reached
 ```
 
 Do not paste raw output like `Stopped at https://internal.example.test/.../secret-page?token=...: file upload failed (C:\Users\me\private\customer.csv)`. Prefer a short summary plus the last ~60 log lines with secrets redacted.
