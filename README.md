@@ -308,6 +308,8 @@ Translations: [Русский](docs/ru/README.md) *(community-style translation,
 - [TONstories](https://github.com/TONstories): tests for scene planning and partial-render planning (#12), and the first run on macOS.
 - [avaldivieso-meraki](https://github.com/avaldivieso-meraki): tests for scene editing (#17), and the first run on Linux.
 - [Mohammed Zaid (@mdzaid2808)](https://github.com/mdzaid2808) made promo callout labels fit the available space and verified the fix across all three aspect ratios ([#38](https://github.com/Anatomik5/codetovideo/pull/38)).
+- [Siyan Zhao (@loaff123)](https://github.com/loaff123) added regression tests for SRT and WebVTT timing at fractional scene boundaries ([#55](https://github.com/Anatomik5/codetovideo/pull/55)).
+- [Ansh Chauhan (@Anshieee)](https://github.com/Anshieee) documented how to reproduce a recording and share a run report without exposing private data ([#56](https://github.com/Anatomik5/codetovideo/pull/56)).
 
 ## License
 
