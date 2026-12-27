@@ -12,10 +12,10 @@ Model: Ollama qwen3.5:4b (or Gemini 2.5 Flash via OpenAI-compatible endpoint)
 App version: CTV 0.2.0 (desktop app or CLI)
 Steps:
 1. Start examples/hello-wizard and open http://localhost:3000.
-2. Record with the prompt "Show the CSV upload workflow".
+2. Record with the prompt "Show the CSV upload workflow" (for the CLI, pass `--upload examples/hello-wizard/sample.csv`).
 3. Upload examples/hello-wizard/sample.csv when the form asks for a file.
-Expected result: A demo video of the full upload workflow, ending on the welcome page.
-Actual result: The agent stops before the file chooser; no final video is rendered.
+Expected result: A demo video of the full upload workflow, ending on the Results table with "Report exported."
+Actual result: The agent stops before the file chooser (a stopped run can still export a partial video depending on where it stopped).
 ```
 
 ## Sharing a sanitized stop reason
