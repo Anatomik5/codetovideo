@@ -1,7 +1,9 @@
 import React from "react";
+import {focusCamera} from "./video-size";
 import {
   AbsoluteFill,
   Easing,
+  Img,
   interpolate,
   OffthreadVideo,
   Sequence,
@@ -121,16 +123,26 @@ export const PromoScene: React.FC<DirectorProps> = (props) => {
     }
   }
   const bump = focus
-    ? interpolate(localSec - focus.atSec, [-1.0, -0.25, 1.2, 2.4], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.inOut(Easing.cubic) })
+    // A click can immediately replace the element at these coordinates.
+    ? interpolate(localSec - focus.atSec, focus.kind === "click" ? [-1, -0.65, -0.22, 0] : [-1, -0.25, 1.2, 2.4],
+      [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.inOut(Easing.cubic) })
     : 0;
-  const fx = focus ? clamp(focus.x + focus.w / 2, 0.08, 0.92) : 0.5;
-  const fy = focus ? clamp(focus.y + focus.h / 2, 0.1, 0.9) : 0.5;
-  const zoom = 1 + (portrait ? 0.72 : square ? 0.56 : 0.42) * bump;
+  const fx = focus ? focus.x + focus.w / 2 : 0.5;
+  const fy = focus ? focus.y + focus.h / 2 : 0.5;
+  // Fit the horizontal range of observed controls while keeping the entire viewport height.
+  const left = Math.min(0.5, ...foci.map(f => f.x));
+  const right = Math.max(0.5, ...foci.map(f => f.x + f.w));
+  const fit = portrait && foci.length ? clamp(1 / (right - left + 0.16), 1, 1.36) : 1;
+  const pan = clamp((left + right) * fit / 2 - 0.5, 0, fit - 1);
+  const zoom = 1 + (portrait ? 0.48 : square ? 0.56 : 0.42) * bump;
+  const camera = focus ? focusCamera(focus, fit, pan, zoom) : {scale:fit,x:pan,y:0};
+  const captionFrame = sceneFrame - Math.round((timings?.[activeIndex]?.cueSec ?? 0) * fps);
   const detailW = portrait ? 812 : square ? 406 : 580;
   const detailH = portrait ? 236 : square ? 192 : 326;
-  const detailScale = portrait ? 2.85 : 2.3;
+  const detailScale = focus ? Math.min(portrait ? 2.85 : 2.3,
+    detailW / (WIN_W * focus.w), detailH / (WIN_VIDEO_H * focus.h)) : 1;
   const detailLeft = portrait ? (stageW - detailW) / 2 :
-    square && fx > 0.5 ? 46 : stageW - detailW - (square ? 46 : 70);
+    fx > 0.5 ? (square ? 46 : 70) : stageW - detailW - (square ? 46 : 70);
   const title = beat?.title || "";
   const caption = beat?.caption || "";
   const captionSize = portrait ? (caption.length > 50 ? 50 : 60) : square ? (caption.length > 50 ? 39 : 46) : 56;
@@ -143,6 +155,10 @@ export const PromoScene: React.FC<DirectorProps> = (props) => {
 
   const uiProgress = clamp(frame / Math.max(1, durationInFrames - 1), 0, 1);
   const uiSrc = staticFile(props.uiVideoFile || "ui-capture.mp4");
+  const mediaStyle: React.CSSProperties = {width: WIN_W, height: WIN_VIDEO_H, objectFit:"cover", display:"block"};
+  const media = props.frameDir && frame >= uiStart && frame < outroStart
+    ? <Img src={staticFile(`${props.frameDir}/${frame - uiStart}.png`)} style={mediaStyle} />
+    : <OffthreadVideo src={uiSrc} endAt={uiFrames} muted style={mediaStyle} />;
 
   // ---- intro / outro envelopes
   const introVisible = frame < introFrames + 2;
@@ -212,27 +228,27 @@ export const PromoScene: React.FC<DirectorProps> = (props) => {
           </div>}
 
           {/* floating browser window */}
-          <div style={{ position: "absolute", left: (stageW - WIN_W) / 2, top: portrait ? 514 + 112 * (1 - bump) : square ? 180 : 104, width: WIN_W, perspective: 2200, transform: `translateY(${(1 - enter) * 26}px)` }}>
+          <div style={{ position: "absolute", left: (stageW - WIN_W) / 2, top: portrait ? 1140 - WIN_VIDEO_H * fit - WIN_BAR + 112 * (1 - bump) : square ? 180 : 104, width: WIN_W, perspective: 2200, transform: `translateY(${(1 - enter) * 26}px)` }}>
             <div style={{ transform: `rotateY(${tiltY * (1 - bump * 0.85)}deg) rotateX(${tiltX * (1 - bump * 0.85)}deg) scale(${push})`, transformStyle: "preserve-3d", borderRadius: 22, overflow: "hidden", background: "#0b1020", boxShadow: `0 50px 120px rgba(0,0,0,0.5), 0 0 0 1px ${withAlpha(accent, 0.35)}, 0 0 90px ${withAlpha(accent, 0.22)}` }}>
               <div style={{ height: WIN_BAR, background: light ? "#eef2f7" : "#141b2e", display: "flex", alignItems: "center", gap: 9, padding: "0 18px" }}>
                 <i style={{ width: 12, height: 12, borderRadius: 6, background: "#ff5f57" }} /><i style={{ width: 12, height: 12, borderRadius: 6, background: "#febc2e" }} /><i style={{ width: 12, height: 12, borderRadius: 6, background: "#28c840" }} />
-                <span style={{ marginLeft: 14, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontSize: compact ? 20 : 16, color: muted, fontWeight: 600 }}>{props.displayUrl}</span>
+                <span style={{ marginLeft: 14, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontSize: compact ? 20 : 16, color: muted, fontWeight: 600 }}>{props.displayUrl || productName}</span>
               </div>
-              <div style={{ width: WIN_W, height: WIN_VIDEO_H, overflow: "hidden", position: "relative" }}>
-                <div style={{ width: WIN_W, height: WIN_VIDEO_H, transformOrigin: `${fx * 100}% ${fy * 100}%`, transform: `scale(${zoom})` }}>
-                  <OffthreadVideo src={uiSrc} endAt={uiFrames} muted style={{ width: WIN_W, height: WIN_VIDEO_H, objectFit: "cover", display: "block" }} />
+              <div style={{ width: WIN_W, height: WIN_VIDEO_H * fit, overflow: "hidden", position: "relative" }}>
+                <div style={{ width: WIN_W, height: WIN_VIDEO_H, transformOrigin: "0 0", transform: `translate(${-camera.x * WIN_W}px, ${-camera.y * WIN_VIDEO_H}px) scale(${camera.scale})` }}>
+                  {media}
                 </div>
               </div>
             </div>
           </div>
 
           {/* call-out: zoomed crop of the exact UI area (real pixels) */}
-          {focus && bump > 0.02 ? (
+          {focus && bump > 0.02 && detailScale > fit ? (
             <div style={{ position: "absolute", left: detailLeft, bottom: portrait ? 510 : square ? 280 : 215, width: detailW, opacity: clamp(bump * 1.6, 0, 1), transform: `translateY(${float(1, 7) + (1 - bump) * 30}px) scale(${0.92 + 0.08 * bump}) rotate(${portrait ? 0 : 1.2}deg)` }}>
               <div style={{ position: "absolute", left: 18, top: -22, zIndex: 3, padding: "7px 16px", borderRadius: 999, background: accent, color: light && luminance(accent) < 0.35 ? "#fff" : "#0b1020", maxWidth: detailW - 40, boxSizing: "border-box", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontWeight: 800, fontSize: portrait ? 25 : 19 }}>{focus.label}</div>
               <div style={{ width: detailW, height: detailH, borderRadius: 20, overflow: "hidden", background: "#fff", boxShadow: `0 30px 80px rgba(0,0,0,0.5), 0 0 0 3px ${accent}` }}>
                 <div style={{ width: WIN_W, height: WIN_VIDEO_H, transformOrigin: "0 0", transform: `translate(${clamp(detailW / 2 - fx * WIN_W * detailScale, detailW - WIN_W * detailScale, 0)}px, ${clamp(detailH / 2 - fy * WIN_VIDEO_H * detailScale, detailH - WIN_VIDEO_H * detailScale, 0)}px) scale(${detailScale})` }}>
-                  <OffthreadVideo src={uiSrc} endAt={uiFrames} muted style={{ width: WIN_W, height: WIN_VIDEO_H, objectFit: "cover", display: "block" }} />
+                  {media}
                 </div>
               </div>
             </div>
@@ -240,7 +256,7 @@ export const PromoScene: React.FC<DirectorProps> = (props) => {
 
           {/* caption */}
           <div key={activeIndex} style={{ position: "absolute", left: compact ? 80 : 120, right: compact ? 80 : 120, bottom: portrait ? 182 : square ? 46 : 38, height: portrait ? 240 : square ? 180 : undefined, alignItems: "center", display: "flex", justifyContent: "center" }}>
-            <KineticText text={caption} frame={sceneFrame} size={captionSize} color={text} accent={accentInk} stagger={3} accentTail={2} weight={800} />
+            {captionFrame >= 0 && <KineticText text={caption} frame={captionFrame} size={captionSize} color={text} accent={accentInk} stagger={3} accentTail={2} weight={800} />}
           </div>
         </Sequence>
 
@@ -253,7 +269,7 @@ export const PromoScene: React.FC<DirectorProps> = (props) => {
               </div>
               <div style={{ fontSize: compact ? (productName.length > 24 ? 64 : 88) : 108, fontWeight: 900, letterSpacing: "-0.03em", color: text }}>{productName}</div>
               <div style={{ fontSize: 42, textWrap: "balance", color: muted, textAlign: "center", maxWidth: 1200 }}>{props.outroLine}</div>
-              <div style={{ marginTop: 8, maxWidth: "100%", boxSizing: "border-box", padding: "12px 28px", borderRadius: 999, border: `2px solid ${withAlpha(accent, 0.6)}`, color: accentInk, fontSize: 26, fontWeight: 700 }}>{props.displayUrl}</div>
+              {props.displayUrl && <div style={{ marginTop: 8, maxWidth: "100%", boxSizing: "border-box", padding: "12px 28px", borderRadius: 999, border: `2px solid ${withAlpha(accent, 0.6)}`, color: accentInk, fontSize: 26, fontWeight: 700 }}>{props.displayUrl}</div>}
             </div>
           </AbsoluteFill>
         ) : null}

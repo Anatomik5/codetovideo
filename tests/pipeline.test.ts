@@ -4,9 +4,11 @@ import { delimiter, join } from "node:path";
 import { tmpdir } from "node:os";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { outputAspect, videoSize } from "../src/video-size";
+import { focusCamera, outputAspect, videoSize } from "../src/video-size";
 import {
   tokenizeCommand,
+  acceptsCompletion,
+  checkGoalScope,
   resolveDirectLaunch,
   systemNpm,
   isSafeLaunchCommand,
@@ -21,11 +23,61 @@ import {
   repairJson,
   clipText,
   planScenes,
+  checkedLine,
+  supportedLine,
+  actionDownload,
+  fallbackAction,
+  focusRect,
+  repeatedEdit,
+  publicOrigin,
+  fieldValue,
   planPartialRender,
   findScene,
   normalizeScenePatch,
   dropNoOpEditFields,
 } from "../scripts/demo-pipeline";
+
+test("unsubmitted edits need an explicit input-only decision", () => {
+  assert.equal(acceptsCompletion({action:"complete"}, "input_only"), false);
+  assert.equal(acceptsCompletion({action:"done", completed:true}, "input_only"), false);
+  assert.equal(acceptsCompletion({action:"input_only"}, "input_only"), true);
+  assert.equal(acceptsCompletion({action:"input_only"}), false);
+  assert.equal(acceptsCompletion({action:"complete"}), true);
+  assert.equal(acceptsCompletion({action:"done"}), false);
+});
+
+test("an untouched screen needs an observation-only decision", () => {
+  assert.equal(acceptsCompletion({action:"complete"}, "observe_only"), false);
+  assert.equal(acceptsCompletion({action:"observe_only"}, "observe_only"), true);
+  assert.equal(acceptsCompletion({action:"observe_only"}), false);
+});
+
+test("a premature completion cannot confirm its own scope", () => {
+  assert.equal(checkGoalScope("interaction", "observe_only"), "continue");
+  assert.equal(checkGoalScope("interaction", "input_only"), "continue");
+  assert.equal(checkGoalScope("input_only", "observe_only"), "continue");
+  assert.equal(checkGoalScope("observe_only", "observe_only"), "confirmed");
+  assert.equal(checkGoalScope("input_only", "input_only"), "confirmed");
+  assert.equal(checkGoalScope(undefined, "observe_only"), "unconfirmed");
+  assert.equal(checkGoalScope("unknown", "input_only"), "unconfirmed");
+});
+
+test("navigation accepts numeric zero but not missing values or non-editable controls", () => {
+  assert.equal(fieldValue({editable:true}, 0), "0");
+  assert.equal(fieldValue({editable:false}, "sample"), undefined);
+  assert.equal(fieldValue({editable:true}, "   "), undefined);
+  assert.equal(fieldValue({editable:true}, null), undefined);
+});
+
+test("select labels resolve to replayable values without guessing ambiguous matches", () => {
+  const field = {editable:true, choices:[
+    {label:"First",value:"1"}, {label:"Second",value:"2"}, {label:"Second",value:"3"}
+  ]};
+  assert.equal(fieldValue(field, "First"), "1");
+  assert.equal(fieldValue(field, 3), "3");
+  assert.equal(fieldValue(field, "Second"), undefined);
+  assert.equal(fieldValue(field, "other"), undefined);
+});
 
 test("tokenizeCommand honours quotes", () => {
   assert.deepEqual(tokenizeCommand(`python "C:/my dir/dev.py" --port 3000`), ["python", "C:/my dir/dev.py", "--port", "3000"]);
@@ -140,6 +192,72 @@ test("planScenes cuts at a click effect or quiet gap and rebases action times", 
   ]);
   assert.equal(scenes[1].startUrl, "after");
   assert.equal(scenes[1].domSnapshot, "updated");
+});
+
+test("recording review rejects missing actions and anchors valid lines to their effects", () => {
+  const [scene] = planScenes({durationSec: 10, displayUrl:"", states:[], actions:[
+    {kind:"click", startSec:4, effectSec:6, endSec:8, label:"Visible", url:""},
+  ]}, beats);
+  const line = {action:0, title:"Title", caption:"Action"};
+  assert.deepEqual(checkedLine(scene, line), {title:"Title",caption:"Action",cueSec:5});
+  assert.equal(checkedLine(scene, {...line,action:1}).caption, "click");
+  scene.actions[0].controlName = "Visible control";
+  assert.deepEqual(checkedLine(scene, null), {title:"Visible control",caption:"“Visible control”",cueSec:5});
+  assert.equal(publicOrigin("http://127.0.0.1:4000/path"), "");
+  assert.equal(publicOrigin("https://example.org/a?b=1"), "https://example.org");
+});
+
+test("caption approval requires the same event and evidence for a download", () => {
+  const line = {scene:1, action:0, title:"Report", caption:"Download starts"};
+  const verdict = {scene:1, action:0, claim:"download_start"};
+  assert.equal(supportedLine(line, verdict, false), null);
+  assert.equal(supportedLine(line, verdict, true), line);
+  assert.equal(supportedLine(line, {...verdict, action:1}, true), null);
+  assert.equal(supportedLine(line, {...verdict, scene:2}, true), null);
+  assert.equal(supportedLine(line, {...verdict, claim:"unsupported"}, true), null);
+  assert.equal(supportedLine(line, null, true), null);
+});
+
+test("caption repair targets the observed control even after a scroll", () => {
+  const [scene] = planScenes({durationSec:10,displayUrl:"",states:[],actions:[
+    {kind:"scroll",startSec:1,endSec:2,label:"Scroll",url:""},
+    {kind:"click",startSec:4,endSec:6,label:"Visible control",url:""},
+  ]},beats.slice(0,1));
+  assert.equal(fallbackAction(scene),1);
+  assert.equal(fallbackAction({...scene,actions:scene.actions.slice(0,1)}),0);
+});
+
+test("a download belongs only to the active action within its scene", () => {
+  const [scene] = planScenes({durationSec:10,displayUrl:"",states:[],actions:[
+    {kind:"click",startSec:1,endSec:2,label:"First",url:""},
+    {kind:"click",startSec:4,endSec:6,label:"Second",url:""},
+  ]},beats.slice(0,1));
+  const shifted = {...scene,start:10,end:20};
+  assert.equal(actionDownload(shifted,0,[10,14,20]),false);
+  assert.equal(actionDownload(shifted,1,[14]),true);
+  assert.equal(actionDownload(shifted,1,[13,20]),false);
+});
+
+test("avoid duplicate edits while keeping separate forms independent", () => {
+  const a = {fieldKey:"a", formIndex:0}, b = {fieldKey:"b", formIndex:0};
+  const edits = new Map([["a","6"]]);
+  assert.equal(repeatedEdit(a,"6",[a],edits),true);
+  assert.equal(repeatedEdit(a,"7",[a,b],edits),true);
+  assert.equal(repeatedEdit(b,"6",[a,b],edits),false);
+  assert.equal(repeatedEdit(a,"7",[a,{...b,formIndex:1}],edits),false);
+});
+
+test("keep the associated label and control in frame after scrolling and zooming", () => {
+  const rect = {x:460,y:850,width:280,height:36};
+  const focus = focusRect({rect,contextRect:{x:40,y:840,width:700,height:46}}, {...rect,y:30})!;
+  assert.ok(focus.x <= 40/1280 && focus.y <= 20/720 && focus.x+focus.w >= 740/1280);
+  for (const r of [focus,{x:0.8,y:0.87,w:0.2,h:0.13},{x:0,y:0,w:0.65,h:0.96}]) {
+    for (const fit of [1,1.18,1.36]) {
+      const {x,y,scale} = focusCamera(r,fit,fit-1,2.5);
+      assert.ok(r.x*scale-x >= -1e-6 && (r.x+r.w)*scale-x <= 1.000001);
+      assert.ok(r.y*scale-y >= -1e-6 && (r.y+r.h)*scale-y <= fit+1e-6);
+    }
+  }
 });
 
 test("planScenes keeps one scene for an empty capture", () => {

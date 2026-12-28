@@ -3,6 +3,7 @@ const { app, BrowserWindow, ipcMain, dialog, shell, Menu, safeStorage } = requir
 const path = require("path");
 const fs = require("fs");
 const { pathToFileURL } = require("node:url");
+const {loadSettings,saveSettings} = require("./settings.cjs");
 const { spawn: rawSpawn } = require("child_process");
 
 // Every child process is spawned hidden (windowsHide) so no console window ever appears on Windows.
@@ -10,6 +11,7 @@ const spawn = (cmd, args, opts = {}) => rawSpawn(cmd, args, { windowsHide: true,
 
 const ROOT = app.isPackaged ? path.join(process.resourcesPath, "pipeline") : path.resolve(__dirname, "..");
 const { runtime, voicePaths } = require(path.join(ROOT, "scripts", "voices.cjs"));
+const { recoverEdit } = require(path.join(ROOT, "app", "session-store.cjs"));
 const VOICES = app.getPath("userData");
 const DATA = app.isPackaged ? app.getPath("userData") : process.env.CTV_DATA_DIR || ROOT;
 const TS_NODE = path.join(ROOT, "node_modules", "ts-node", "dist", "bin.js");
@@ -21,6 +23,7 @@ const settingsFile = () => path.join(app.getPath("userData"), "settings.json");
 
 let win = null;
 let child = null;
+let cancelling = false;
 
 function createWindow() {
   Menu.setApplicationMenu(null);
@@ -47,46 +50,39 @@ function latestSession() {
   if (!fs.existsSync(SESSIONS)) return null;
   const dirs = fs
     .readdirSync(SESSIONS)
-    .map((n) => path.join(SESSIONS, n))
+    .map((n) => {
+      const dir = path.join(SESSIONS, n);
+      recoverEdit(dir);
+      return dir;
+    })
     .filter((d) => fs.existsSync(path.join(d, "manifest.json")))
     .sort((a, b) => fs.statSync(path.join(b, "manifest.json")).mtimeMs - fs.statSync(path.join(a, "manifest.json")).mtimeMs);
   return dirs[0] || null;
 }
 
 function stopRun() {
-  if (!child) return;
+  if (!child || cancelling) return;
+  cancelling = true;
   try {
     if (process.platform === "win32") spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true });
     else process.kill(-child.pid, "SIGTERM");
   } catch {
     try { child.kill(); } catch { /* ignore */ }
   }
-  child = null;
 }
 
 // The API key is encrypted with the OS keychain (DPAPI / Keychain / libsecret) when available.
 ipcMain.handle("settings:load", () => {
   try {
-    const s = JSON.parse(fs.readFileSync(settingsFile(), "utf8"));
-    if (s.apiKeyEnc && safeStorage.isEncryptionAvailable()) {
-      try { s.apiKey = safeStorage.decryptString(Buffer.from(s.apiKeyEnc, "base64")); } catch { s.apiKey = ""; }
-    }
-    delete s.apiKeyEnc;
-    return s;
+    return loadSettings(settingsFile(), safeStorage);
   } catch {
     return {};
   }
 });
 ipcMain.handle("settings:save", (_e, incoming) => {
   try {
-    const s = { ...incoming };
-    if (s.apiKey && safeStorage.isEncryptionAvailable()) {
-      s.apiKeyEnc = safeStorage.encryptString(String(s.apiKey)).toString("base64");
-      delete s.apiKey;
-    }
-    fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
-    fs.writeFileSync(settingsFile(), JSON.stringify(s, null, 2), "utf8");
-  } catch { /* ignore */ }
+    return saveSettings(settingsFile(), incoming, safeStorage);
+  } catch { return false; }
 });
 
 ipcMain.handle("dialog:pick", async (_e, kind) => {
@@ -133,7 +129,8 @@ ipcMain.handle("session:get", () => {
       dir,
       id: m.id,
       videoTitle: m.videoTitle,
-      outPath: fs.existsSync(video) ? video : m.outPath,
+      outPath: fs.existsSync(video) ? video : null,
+      stopReason: m.record?.stopReason || null,
       scenes: m.scenes.map((s,i) => ({ id: s.id, index: s.index, title: s.title, caption: s.caption,
         durationSec: timing.scenes[i].endSec - timing.scenes[i].startSec })),
       mtime: fs.statSync(fs.existsSync(video) ? video : path.join(dir,"manifest.json")).mtimeMs,
@@ -241,33 +238,52 @@ ipcMain.handle("run:start", (_e, req) => {
     env[key] = ROOT + path.delimiter + (env[key] || "");
   }
   delete env.ELECTRON_RUN_AS_NODE;
+  env.CTV_DESKTOP = "1";
+  for (const key of Object.keys(env)) {
+    if (/^(LLM|OPENAI|GEMINI|GROQ|OPENROUTER)_API_?KEY$/i.test(key)) delete env[key];
+  }
   if (c.apiKey) env.LLM_API_KEY = c.apiKey; // passed via env, never on the command line
 
   const send = (line) => win && !win.isDestroyed() && win.webContents.send("run:log", line);
   send(`> ${req.mode}  ${speaker || ""}\n`);
   const onData = (buf) => send(buf.toString().replace(/\x1b\[[0-9;]*[A-Za-z]/g, ""));
+  let capture = null;
   function done(code, result = {}) {
+    const status = cancelling ? "cancelled" : code !== 0 ? "failed" : capture?.status || "ok";
+    const stopReason = capture?.stopReason || null;
+    cancelling = false;
     child = null;
-    if (win && !win.isDestroyed()) win.webContents.send("run:done", { code, mode:req.mode, ...result });
+    if (win && !win.isDestroyed()) win.webContents.send("run:done", {
+      code, mode:req.mode, status, stopReason, ...result,
+    });
   }
   function launch(argv, next) {
     if (argv !== args) {
       delete env.LLM_API_KEY;
       delete env.OPENAI_API_KEY;
+      env.LLM_MODEL = c.model || "";
+      env.LLM_BASE_URL = c.baseUrl || "";
     }
-    const job = child = spawn(nodeBin(), argv, { cwd: ROOT, env, detached: process.platform !== "win32" });
+    const job = child = spawn(nodeBin(), argv, {
+      cwd: ROOT, env, detached: process.platform !== "win32",
+      stdio: argv === args ? ["ignore", "pipe", "pipe", "ipc"] : ["ignore", "pipe", "pipe"],
+    });
+    if (argv === args) job.on("message", message => {
+      if (message?.type === "capture-result") capture = message;
+    });
     job.stdout.on("data", onData);
     job.stderr.on("data", onData);
     job.on("error", (err) => send(`Failed to start: ${err.message}\n`));
     job.on("close", code => {
       if (child !== job) return;
-      if (code !== 0) return done(code);
+      if (cancelling || code !== 0) return done(code ?? 1);
       try { next(); } catch (err) { send(err.message + "\n"); done(1); }
     });
   }
   const voiceArgs = ["-r", "ts-node/register/transpile-only", setup ? "scripts/setup-voice.cjs" : "scripts/desktop-voice.cjs", VOICES, speaker];
   function applyVoice(dir) {
     const video = path.join(dir, "final.mp4");
+    if (!fs.existsSync(video)) throw new Error("No rendered video in the selected session.");
     const marker = path.join(dir, "narrated", "active.json");
     if (!speaker) {
       fs.rmSync(marker, {force:true});
@@ -283,7 +299,15 @@ ipcMain.handle("run:start", (_e, req) => {
     launch(voiceArgs, () => done(0, preview ? {sample:pathToFileURL(path.join(pack.root, speaker + ".wav")).href} : {}));
   } else if (voiceOnly) {
     if (!fs.existsSync(path.join(session,"final.mp4"))) return {ok:false, error:"Render a video first."};
+    const {record} = JSON.parse(fs.readFileSync(path.join(session, "manifest.json"), "utf8"));
+    capture = {status: record?.stopReason ? "stopped" : "ok", stopReason: record?.stopReason};
     applyVoice(session);
-  } else launch(args, () => applyVoice(req.mode === "create" ? latestSession() : session));
+  } else launch(args, () => {
+    if (!capture || !["ok", "stopped"].includes(capture.status) ||
+        path.dirname(capture.sessionDir) !== path.resolve(SESSIONS)) {
+      throw new Error("Missing or invalid capture result. Check the recording log.");
+    }
+    applyVoice(capture.sessionDir);
+  });
   return { ok: true };
 });

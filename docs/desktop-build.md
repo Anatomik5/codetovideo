@@ -12,6 +12,10 @@ Look in `dist/desktop/` for the Windows NSIS installer, macOS DMG or Linux AppIm
 
 The Electron shell lives in ASAR. Its sibling `resources/pipeline` contains a clean production install, Node, Chrome Headless Shell, Playwright's recorder and the scripts needed for generation and subtitle export. Only selected source files are copied. Project settings, API keys, recordings and models stay outside the package.
 
+## Windows alpha archive
+
+For 0.3.0-alpha.1 run `npm run dist -- --dir` on Windows x64. Zip the contents of `dist/desktop/win-unpacked` with `CodeToVideo.exe` and `resources` at the archive root. Generate a SHA-256 checksum, extract the ZIP into a fresh directory and use [the desktop benchmark](../tests/beta/README.md) on the extracted executable. Keep test recordings and profiles outside the ZIP. See the [Windows instructions](../tests/beta/windows-release.md).
+
 ## Local end-to-end check
 
 Install Ollama and pull `qwen3.5:4b`. Keep port 3000 free for the example. From the repository root on Windows run

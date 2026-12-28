@@ -26,5 +26,6 @@ if (!session) {
   }
 } else {
   process.env.CTV_VOICE_FFMPEG = ffmpeg;
-  require("./narrate.ts").narrate([session, "--model", model, "--silero", speaker, "--python", python]);
+  require("./narrate.ts").narrate([session, "--model", model, "--silero", speaker, "--python", python])
+    .catch(error => { console.error(error.message); process.exitCode = 1; });
 }

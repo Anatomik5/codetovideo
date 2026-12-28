@@ -46,6 +46,9 @@
   .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
   .dot.run { background: var(--accent); animation: pulse 1s infinite; }
   .dot.ok { background: var(--ok); } .dot.err { background: var(--danger); }
+  .dot.partial { background: var(--accent); }
+  #partial { border-left: 3px solid var(--accent); padding: 4px 12px; overflow-wrap: anywhere; }
+  #stopReason { margin: 4px 0 10px; }
   @keyframes pulse { 50% { opacity: .35; } }
   .scene { display: flex; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; align-items: baseline; }
   .scene.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
@@ -57,7 +60,7 @@
 </head>
 <body>
 <header>
-  <div class="brand"><b>CTV</b> · CodeToVideo</div>
+  <div class="brand"><b>CTV</b> · CodeToVideo <span class="hint">0.3.0-alpha.1</span></div>
   <nav><button id="tab-create" class="on">Create</button><button id="tab-edit">Edit</button></nav>
 </header>
 
@@ -85,6 +88,7 @@
       <label>Base URL <input id="baseUrl" spellcheck="false" /></label>
       <label>API key <input id="apiKey" type="password" placeholder="not needed for Ollama" spellcheck="false" /></label>
     </div>
+    <div id="keyNotice" role="status" class="hint hidden">Key not saved. Re-enter it next session.</div>
     <div class="hint">Any OpenAI-compatible endpoint works. Ollama is started automatically if it is installed but not running.</div>
   </section>
 
@@ -196,6 +200,11 @@
       <div class="status" role="status"><span class="dot" id="dot"></span><span id="statusText">Idle</span></div>
       <button class="btn danger hidden" id="stop">Stop</button>
     </div>
+    <div id="partial" class="hidden" role="status">
+      <strong>Recording ended early. The video below is incomplete.</strong>
+      <div id="stopReason"></div>
+      <button id="reviewCapture" class="btn">Review inputs and retry</button>
+    </div>
     <video id="player" controls class="hidden"></video>
     <div class="row hidden" id="outActions" style="align-items:center"><button class="btn" id="reveal">Show in folder</button><select id="subtitleFormat" aria-label="Subtitle format"><option value="srt">SRT</option><option value="vtt">WebVTT</option></select><button class="btn" id="subs">Export subtitles</button><span class="hint" id="outStatus"></span></div>
     <details open><summary>Log</summary><pre id="log"></pre></details>
@@ -227,7 +236,10 @@ function settings() {
     file: $("file").value, url: $("url").value, theme: $("theme").value, quality: $("quality").value, format: $("format").value, backdrop: $("backdrop").value, prompt: $("prompt").value, uploads,
   };
 }
-const save = () => window.ctv.saveSettings(settings());
+const save = async () => {
+  const saved = await window.ctv.saveSettings(settings());
+  $("keyNotice").classList.toggle("hidden", saved || !$("apiKey").value);
+};
 
 function updateLayout() {
   const promo = $("format").value === "promo";
@@ -245,6 +257,10 @@ function setStatus(kind, text) {
   $("dot").className = "dot " + kind; $("statusText").textContent = text;
   if (kind === "err" || kind === "run") $("outputSec").scrollIntoView({block:"nearest"});
 }
+function showCaptureWarning(reason) {
+  $("stopReason").textContent = reason || "";
+  $("partial").classList.toggle("hidden", !reason);
+}
 async function updateVoice() {
   const voice = $("voice").value;
   const ready = voice && await window.ctv.voiceReady(voice);
@@ -261,6 +277,8 @@ function setBusy(b) {
   busy = b;
   for (const id of ["generate", "applyEdit", "rerender", "voice", "install", "preview", "voiceApply", "subs"]) $(id).disabled = b;
   $("stop").classList.toggle("hidden", !b);
+  $("stop").disabled = false;
+  $("reviewCapture").disabled = b;
 }
 function renderUploads() {
   $("uploads").innerHTML = "";
@@ -295,7 +313,7 @@ async function loadScenes() {
   $("scenes").innerHTML = "";
   $("noSession").classList.toggle("hidden", !!s);
   if (!s) return;
-  if (s.outPath) showVideo(s.outPath, s.mtime);
+  if (s.outPath) showVideo(s.outPath, s.mtime, s.stopReason);
   if (selectedScene === null || !s.scenes.find((x) => x.id === selectedScene)) selectedScene = s.scenes[0]?.id ?? null;
   for (const sc of s.scenes) {
     const d = document.createElement("div");
@@ -306,8 +324,9 @@ async function loadScenes() {
     $("scenes").appendChild(d);
   }
 }
-async function showVideo(p, stamp) {
+async function showVideo(p, stamp, reason) {
   lastOut = p;
+  showCaptureWarning(reason);
   updateVoice();
   const url = await window.ctv.mediaUrl(p) + "?t=" + (stamp || Date.now());
   $("player").src = url; $("player").classList.remove("hidden"); $("outActions").classList.remove("hidden");
@@ -339,9 +358,18 @@ async function start(mode) {
 window.ctv.onLog(appendLog);
 window.ctv.onDone(async (info) => {
   setBusy(false);
-  await updateVoice();
-  if (info.code !== 0) { setStatus("err", "Failed — see log"); return loadScenes(); }
-  setStatus("ok", info.mode === "install" ? "Voices installed" : "Done");
+  updateVoice();
+  if (info.status === "cancelled") return setStatus("", "Cancelled");
+  if (info.status === "failed" || info.code !== 0) {
+    setStatus("err", "Failed — see log");
+    return loadScenes();
+  }
+  if (info.status === "stopped") {
+    setStatus("partial", "Partial video");
+    showCaptureWarning(info.stopReason);
+  } else {
+    setStatus("ok", info.mode === "install" ? "Voices installed" : info.sample ? "Preview ready" : "Done");
+  }
   if (info.sample) {
     $("sample").src = info.sample;
     $("sample").classList.remove("hidden");
@@ -350,7 +378,8 @@ window.ctv.onDone(async (info) => {
   } else if (info.outPath) loadScenes();
 });
 
-$("provider").onchange = () => { applyPreset(false); save(); };
+$("provider").onchange = () => { $("apiKey").value = ""; applyPreset(false); save(); };
+$("baseUrl").oninput = () => { $("apiKey").value = ""; };
 for (const id of ["model", "baseUrl", "apiKey", "file", "url", "theme", "quality", "format", "aspect", "backdrop", "prompt"]) $(id).addEventListener("change", save);
 $("baseUrl").addEventListener("change", refreshModels);
 $("pickFolder").onclick = async () => { const [p] = await window.ctv.pick("folder"); if (p) { $("file").value = p; save(); } };
@@ -363,7 +392,17 @@ $("install").onclick = () => start("install");
 $("voiceApply").onclick = () => start("voice");
 $("applyEdit").onclick = () => start("edit");
 $("rerender").onclick = () => start("rerender");
-$("stop").onclick = () => { window.ctv.stop(); setBusy(false); setStatus("err", "Stopped"); };
+$("stop").onclick = async () => {
+  $("stop").disabled = true;
+  setStatus("run", "Cancelling…");
+  try { await window.ctv.stop(); }
+  catch (error) { $("stop").disabled = false; setStatus("err", error.message); }
+};
+$("reviewCapture").onclick = () => {
+  showTab("create");
+  $("prompt").focus();
+  $("prompt").scrollIntoView({block:"center"});
+};
 $("reveal").onclick = () => lastOut && window.ctv.reveal(lastOut);
 $("subs").onclick = async () => {
   $("outStatus").textContent = "";
@@ -388,7 +427,10 @@ $("tab-edit").onclick = () => showTab("edit");
   updateLayout();
   uploads = s.uploads || []; renderUploads(); refreshModels();
   const last = await window.ctv.session();
-  if (last && last.outPath) showVideo(last.outPath, last.mtime);
+  if (last && last.outPath) {
+    showVideo(last.outPath, last.mtime, last.stopReason);
+    if (last.stopReason && !busy) setStatus("partial", "Partial video");
+  }
 })();
 </script>
 </body>

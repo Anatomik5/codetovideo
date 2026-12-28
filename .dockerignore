@@ -3,6 +3,11 @@
 .github
 .vscode
 .idea
+.agents
+.claude
+.codex
+AGENTS.md
+CLAUDE.md
 node_modules
 dist
 build
@@ -23,5 +28,6 @@ public
 *.onnx
 docs
 tests
-app
+app/*
+!app/session-store.cjs
 start-app.*

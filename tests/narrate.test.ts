@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {planNarration, videoFilters} from "../scripts/narrate";
+import {planNarration, prepareSpeech, videoFilters} from "../scripts/narrate";
 import {scenesToSrt} from "../scripts/export-srt";
 
 const source = {introSec: 1.6, scenes: [0,2].map(startSec => ({
@@ -19,6 +19,39 @@ test("short speech preserves the video stream and timing", () => {
   const timeline = planNarration(source,[1,2]);
   assert.deepEqual(videoFilters(timeline),[]);
   assert.equal(timeline.scenes[1].endSec,4);
+});
+
+test("action cues shift speech and subtitles together without clipping the next line", () => {
+  const input = {...source, scenes: source.scenes.map(s => ({...s, cueSec: 1}))};
+  const timeline = planNarration(input,[2,1]);
+  assert.deepEqual(timeline.scenes.map(s => [s.startSec,s.endSec,s.hold]), [[1,3,30],[4,5,0]]);
+  assert.match(scenesToSrt(input), /00:00:02,600/);
+  assert.match(scenesToSrt(timeline), /00:00:05,600/);
+});
+
+test("silent spans retain speech alignment after a previous hold", () => {
+  const input = {introSec:1, scenes:[
+    {...source.scenes[0],cueSec:0},
+    {...source.scenes[1],cueSec:2,endSec:10}
+  ]};
+  const timeline = planNarration(input,[3,2]);
+  assert.deepEqual(timeline.pauses,[{start:120,end:180},{start:240,end:360}]);
+  assert.deepEqual(timeline.scenes.map(s => [s.startSec,s.endSec]), [[0,3],[4,8]]);
+  assert.equal(timeline.frameDelta,-60);
+  assert.match(videoFilters(timeline).at(-1)!, /select=/);
+});
+
+test("voice preparation only replaces matched tokens and preserves caption text", async () => {
+  const captions = ["Готово 100%. Файл CSV.", "Пауза."];
+  const lines = await prepareSpeech(captions, "xenia", async (_, items) => {
+    assert.deepEqual(items.map(i => i.token), ["C S V"]);
+    return ["си эс ви"];
+  });
+  assert.deepEqual(lines, ["Готово сто процентов. Файл си эс ви.", "Пауза."]);
+  assert.equal(captions[0], "Готово 100%. Файл CSV.");
+  assert.deepEqual(await prepareSpeech(["At 72.5%"], "en_10"), ["At seventy-two point five percent"]);
+  for (const bad of [[], ["100%"], ["CSV"], [""]])
+    await assert.rejects(prepareSpeech(["CSV"], "xenia", async () => bad));
 });
 
 test("fractional holds round up and accumulate at original cut points", () => {
