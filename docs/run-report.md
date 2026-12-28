@@ -4,7 +4,7 @@ Use the [run report form](https://github.com/Anatomik5/codetovideo/issues/new?te
 
 ## Minimal reproducible example
 
-Include the operating system, model and app version, the steps you took, what you expected and what actually happened:
+This example records an earlier CLI run. Replace the version, operating system, model, steps and results with the details of your own run.
 
 ```text
 OS: Windows 11, Node 22.24.0

@@ -4,6 +4,10 @@
 
 ## 1. Install (once)
 
+For the Windows x64 ZIP, [follow the extraction guide](../tests/beta/windows-release.md) and open `CodeToVideo.exe`. Skip the source installation and go to section 3. Install your local model separately.
+
+### From source
+
 1. Install **Node.js 22.22.2+** (<https://nodejs.org>).
 2. *(Free local model)* Install **Ollama** (<https://ollama.com>), then in a terminal: `ollama pull qwen3.5:4b`.
 3. In the project folder run `npm install` (downloads Electron and Chromium; takes a few minutes).
@@ -15,6 +19,8 @@
 - Any system: `npm run app`
 
 ## 3. Connect a model
+
+Select the provider and check the Base URL before entering an API key. Changing either clears the key field. If secure storage is unavailable, the key lasts only until you close the app.
 
 Not sure which local model to use? See [Which model?](../README.md#which-model) and the [full comparison](benchmarks/2026-11-gemma4-vs-qwen.md).
 

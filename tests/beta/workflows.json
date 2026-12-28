@@ -1,0 +1,101 @@
+[
+  {
+    "id": "greeting",
+    "repo": "learning-area",
+    "entry": "javascript/apis/client-side-storage/web-storage/personal-greeting.html",
+    "assets": [
+      "index.js"
+    ],
+    "prompt": "Enter Avery and submit the form to show the personalized greeting. Leave it visible.",
+    "expected": "Avery appears in the greeting."
+  },
+  {
+    "id": "notes",
+    "repo": "learning-area",
+    "entry": "javascript/apis/client-side-storage/indexeddb/notes/index.html",
+    "assets": [
+      "style.css",
+      "index.js"
+    ],
+    "prompt": "Create a note titled Trip with text Pack boots. Leave the note visible.",
+    "expected": "Trip and Pack boots are visible in a saved note."
+  },
+  {
+    "id": "shopping",
+    "repo": "learning-area",
+    "entry": "javascript/apis/document-manipulation/shopping-list-finished.html",
+    "assets": [],
+    "prompt": "Add Apples to the shopping list and leave the item visible.",
+    "expected": "Apples is visible in the list."
+  },
+  {
+    "id": "poem",
+    "repo": "learning-area",
+    "entry": "javascript/apis/fetching-data/fetch-finish.html",
+    "assets": [
+      "verse1.txt",
+      "verse2.txt",
+      "verse3.txt",
+      "verse4.txt"
+    ],
+    "prompt": "Choose Verse 3 and show its text.",
+    "expected": "Verse 3 is selected and the third verse is visible."
+  },
+  {
+    "id": "multiply",
+    "repo": "dom-examples",
+    "entry": "web-workers/simple-web-worker/index.html",
+    "assets": [
+      "main.js",
+      "worker.js",
+      "style.css"
+    ],
+    "prompt": "Multiply 6 by 7 and show the result.",
+    "expected": "Both inputs show 6 and 7 and the result is 42."
+  },
+  {
+    "id": "validation",
+    "repo": "learning-area",
+    "entry": "javascript/building-blocks/preventdefault/index.html",
+    "assets": [],
+    "prompt": "Submit the empty form to demonstrate its validation message. Do not fill in either name.",
+    "expected": "The error asking for both names is visible."
+  },
+  {
+    "id": "popover",
+    "repo": "dom-examples",
+    "entry": "popover-api/basic-declarative/index.html",
+    "assets": [],
+    "prompt": "Open the popover and leave its message on screen.",
+    "expected": "The popover is visible at the end."
+  },
+  {
+    "id": "guess",
+    "repo": "learning-area",
+    "entry": "javascript/introduction-to-js-1/first-splash/number-guessing-game.html",
+    "assets": [],
+    "prompt": "Submit a single guess of 50 and show the feedback.",
+    "expected": "Feedback and exactly one guess of 50 are visible."
+  },
+  {
+    "id": "primes",
+    "repo": "learning-area",
+    "entry": "javascript/asynchronous/workers/finished/index.html",
+    "assets": [
+      "generate.js",
+      "main.js",
+      "style.css"
+    ],
+    "prompt": "Generate 50 primes and leave the completion message visible.",
+    "expected": "Finished generating 50 primes is visible."
+  },
+  {
+    "id": "wizard",
+    "filePath": "examples/hello-wizard/server.js",
+    "uploadFiles": [
+      "examples/hello-wizard/sample.csv"
+    ],
+    "prompt": "Upload the supplied table, analyze it, inspect results and export a report.",
+    "expected": "The results table and the export confirmation are visible."
+  }
+]

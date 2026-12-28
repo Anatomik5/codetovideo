@@ -38,7 +38,8 @@ async function packageDesktop() {
   const node = desktopNode();
   fs.writeFileSync(path.join(shell, "package.json"),
     JSON.stringify({ name, version, main, description, author, license, homepage }));
-  for (const file of ["app/main.js", "app/preload.js", "app/index.html"]) {
+  const shellFiles = ["app/main.js", "app/preload.js", "app/index.html", "app/settings.cjs"];
+  for (const file of shellFiles) {
     fs.cpSync(path.join(root, file), path.join(shell, file));
   }
   run(path.join(root, "node_modules/playwright/cli.js"), ["install", "chromium", "--only-shell"], root,
@@ -53,7 +54,7 @@ async function packageDesktop() {
       productName: "CodeToVideo",
       directories: { output: path.join(root, "dist", "desktop") },
       artifactName: "CodeToVideo-${version}-${os}-${arch}.${ext}",
-      files: ["app/main.js", "app/preload.js", "app/index.html", "!node_modules/**/*"],
+      files: [...shellFiles, "!node_modules/**/*"],
       electronVersion: require("electron/package.json").version,
       // Some Electron versions download their runtime only on first launch.
       // Let the builder fetch the matching release on a fresh checkout.
@@ -69,12 +70,20 @@ async function packageDesktop() {
         for (const file of ["package.json", "package-lock.json", "tsconfig.json", "remotion.config.ts",
           "scripts/demo-pipeline.ts", "scripts/exec-silent.ts", "scripts/export-srt.ts", "scripts/save-subtitle.ts",
           "scripts/media-tools.ts", "scripts/voices.cjs", "scripts/setup-voice.cjs", "scripts/desktop-voice.cjs",
-          "scripts/narrate.ts", "scripts/silero.py",
+          "scripts/narrate.ts", "scripts/silero.py", "app/session-store.cjs",
           "src/index.ts", "src/video-size.ts", "src/Root.tsx", "src/DynamicDemoScene.tsx", "src/PromoScene.tsx", "LICENSE", "THIRD_PARTY.md"]) {
           fs.cpSync(path.join(root, file), path.join(dest, file));
         }
         run(npmCli,
           ["ci", "--omit=dev", "--ignore-scripts", "--no-audit", "--no-fund", "--prefer-offline"], dest);
+        // Exclude optional test-authoring instructions from the staged desktop copy.
+        for (const folder of ["playwright/lib/agents", "playwright-core/lib/tools/skills"]) {
+          const dir = path.join(dest, "node_modules", folder);
+          if (!fs.existsSync(dir)) continue;
+          for (const file of fs.readdirSync(dir, {recursive:true})) {
+            if (/\.(md|yml)$/i.test(file)) fs.unlinkSync(path.join(dir,file));
+          }
+        }
         fs.copyFileSync(node, path.join(dest, win ? "node.exe" : "node"));
         if (!win) fs.chmodSync(path.join(dest, "node"), 0o755);
         const browserDir = path.join(dest, "browsers");

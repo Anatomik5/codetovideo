@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 interface Scene {
+  cueSec?: number;
   startSec: number;
   endSec: number;
   caption: string;
@@ -43,7 +44,7 @@ function sceneCues({introSec, scenes}: Manifest): Cue[] {
   for (const scene of scenes) {
     const text = (scene.caption?.trim() || scene.title?.trim() || "").replace(/\s+/g, " ");
     if (!text) continue;
-    const start = Math.round((introSec + scene.startSec) * 1000);
+    const start = Math.round((introSec + scene.startSec + (scene.cueSec ?? 0)) * 1000);
     const end = Math.round((introSec + scene.endSec) * 1000);
     if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || scene.startSec < 0 || end <= start) {
       throw new Error(`Invalid scene timing for "${text}"`);

@@ -1,6 +1,6 @@
 {
   "name": "codetovideo",
-  "version": "0.2.0",
+  "version": "0.3.0-alpha.1",
   "description": "CTV - turn any app or repo into a promo video from one prompt. The AI is the director; real tools (Playwright, FFmpeg, Remotion) do the work.",
   "main": "app/main.js",
   "license": "MIT",
@@ -33,6 +33,7 @@
     "@types/react-dom": "^19.3.0",
     "dotenv": "^18.0.10",
     "fflate": "^0.8.3",
+    "n2words": "6.5.0",
     "openai": "^7.62.0",
     "playwright": "^1.65.1",
     "react": "^19.3.1",

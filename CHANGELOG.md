@@ -2,7 +2,11 @@
 
 All notable changes. Format loosely follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/) (pre-1.0: anything may change).
 
-## Unreleased
+## 0.3.0-alpha.1
+
+- Prepare an unsigned Windows x64 ZIP and a [headless Docker CLI](docs/docker.md) for a separate model server.
+- Preserve edited sessions during interrupted renders, keep field labels in the promo camera frame and check captions against recorded gestures.
+- Restrict desktop key persistence to secure OS storage and isolate provider credentials from launched projects.
 
 - Update vulnerable transitive dependencies. Desktop builds use the host npm during packaging. Projects launched with npm or npx require those commands on PATH.
 

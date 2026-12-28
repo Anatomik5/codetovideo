@@ -6,6 +6,8 @@
 
 **Turn a real web app into a demo or promo video.** Describe the workflow, and CTV records it in a browser, adds captions and exports an MP4. Choose a local English or Russian voice, or keep the video silent.
 
+**0.3.0-alpha.1 · Windows x64** · [ZIP setup and limitations](tests/beta/windows-release.md) · [Docker CLI](docs/docker.md)
+
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 ![Status: alpha](https://img.shields.io/badge/status-alpha-orange)
 ![Node 22.22.2](https://img.shields.io/badge/node-22.22.2-339933)
@@ -93,11 +95,11 @@ npx ts-node scripts/demo-pipeline.ts \
   --file "path/to/your/project/or/launch-file" \
   --upload "data/sample.xlsx" \
   --format promo --quality 1080 \
-  --model "gemini-2.5-flash" --base-url "https://generativelanguage.googleapis.com/v1beta/openai/" --api-key "$KEY" \
+  --model "gemini-2.5-flash" --base-url "https://generativelanguage.googleapis.com/v1beta/openai/" \
   --prompt "Quick, energetic overview: import, review, export. Captions in English."
 ```
 
-Already running app? Use `--url http://localhost:3000` instead of `--file`. Free cloud keys work too (Gemini, OpenRouter, Groq, ...); put them in `.env` (see [`.env.example`](.env.example)) or pass `--api-key`.
+For the cloud example, set `LLM_API_KEY` in your environment before running the command. Already running app? Use `--url http://localhost:3000` instead of `--file`. Keep credentials out of shell history and the repository. The CLI also reads an ignored [local .env file](.env.example).
 
 ## Voice-over
 
@@ -120,19 +122,29 @@ The session keeps the silent `final.mp4` and a separate `narrated/final.mp4`. Ea
 
 ## Desktop packages
 
-Run `npm run dist` on the target operating system after `npm ci`. Look in `dist/desktop/`. The app bundles Node.js, Chromium, FFmpeg and the renderer. The language model and voice packs are separate.
+For the Windows alpha ZIP, extract the whole archive and open `CodeToVideo.exe`. To build from source, run `npm ci` followed by `npm run dist -- --dir` on the target operating system. Look in `dist/desktop/`. The app bundles Node.js, Chromium, FFmpeg and the renderer. The language model and voice packs are separate.
 
 The packaged app can record a running URL or launch a plain Node.js script without a system npm installation. Projects that start with `npm` or `npx` use the tools on your system PATH. Install Node.js with npm and restart the app, or launch the project yourself and paste its URL.
 
 | Platform | Package | Verification |
 | --- | --- | --- |
-| Windows x64 | NSIS installer (`.exe`) | Built locally. Tested generation and voice controls in the unpacked app. |
-| Linux x64 | AppImage | Built under Ubuntu on WSL. Tested voice controls, browser capture and loading both compositions. |
+| Windows x64 | [Unsigned ZIP](tests/beta/windows-release.md) | Current alpha target. Extract the entire archive before launching CodeToVideo.exe. |
+| Linux x64 | AppImage | Tested the extracted AppImage on Ubuntu 26.04 under WSL2, including recording and English narration. Native Linux desktop verification pending. |
 | macOS | DMG | Build configured. Native verification pending. |
 
 These builds are unsigned. The [manual GitHub Actions workflow](.github/workflows/desktop.yml) builds and tests packages on native runners. See [desktop build instructions](docs/desktop-build.md).
 
 Source runs keep sessions in `out/sessions/` under the repository. Installed apps use `out/sessions/` under Electron's user data folder, for example `%APPDATA%\CodeToVideo\out\sessions` on Windows.
+
+### Checking a recording
+
+This alpha targets Windows x64. The Linux and macOS rows describe separate build targets. The [earlier Windows benchmark](tests/beta/verification.md) used a development build and separate profiles for ten workflows.
+
+**Partial video** means the capture stopped early. Play the available footage and read the stop reason before sharing it. Choose the recovery action to review the prompt, files or step limit, then record again. A playable MP4 and a zero CLI exit code alone do not confirm that the task finished. Check the final status and verify the last screen against your request.
+
+If another program is using a requested port, paste its URL to record the running app or choose another port. CodeToVideo leaves existing listeners running. When you edit a saved session, the app stages changes before replacing the previous export. After an interruption, reopen the app and check the recovered session before retrying.
+
+See the [recording benchmark](tests/beta/README.md) for the test data and scoring rules, and the [beta verification notes](tests/beta/verification.md) for observed results and limitations.
 
 ## Formats, backgrounds, quality
 
@@ -227,7 +239,7 @@ Short version: `qwen3.5:4b` or `gemma4:e2b` with `--backdrop motif` for speed an
 
 **CTV is alpha.** It works end to end, but on a very small test surface. Please read this before you invest time:
 
-- **Test coverage.** The full workflow has been tested on Windows 11 with the bundled example and one Next.js + FastAPI app. Tested providers include Ollama with Qwen and Gemma, and Gemini 2.5 and 3.5 through an OpenAI-compatible endpoint. See [platform checks](#desktop-packages) and [model comparisons](#which-model).
+- **Test coverage.** Windows tests include the bundled example, nine MDN workflows and a Next.js + FastAPI app. A successful recording can still contain inaccurate captions. Tested providers include Ollama with Qwen and Gemma, and Gemini 2.5 and 3.5 through an OpenAI-compatible endpoint. See [platform checks](#desktop-packages) and [model comparisons](#which-model).
 
 - **Navigation is heuristic.** Logins, multi-tab flows, drag-and-drop, canvas apps, iframes and shadow DOM will probably defeat it. It stops with a `stopReason` instead of looping, but "stops" is not "works".
 - **Small models give small results.** A 4B model writes serviceable but generic captions, sometimes splits scenes oddly, and its background drawings are often sparse (hence the motif fallback). Bigger models should do better; I have not verified how much.
@@ -260,7 +272,7 @@ The full list with context is in [ROADMAP.md](ROADMAP.md); ground rules are in [
 - CTV **launches your app and clicks through it like a user.** Do not point it at systems with real data or side effects.
 - Repo excerpts and page labels go **only to the LLM endpoint you configure.** Optional voice setup downloads tools and models. Narration runs locally. No telemetry.
 - Model-proposed start commands are **ignored unless they are a plain call to a known dev runtime** (python, node, npm, uvicorn, cargo, ...). Use `--launch` for anything else. Treat untrusted repositories as untrusted code anyway.
-- The desktop app stores your API key encrypted with the OS keychain when available.
+- The desktop app saves a key only when OS encryption is available. Otherwise re-enter it next session. Changing the provider or endpoint clears the key field.
 
 Details and how to report a vulnerability: [SECURITY.md](SECURITY.md).
 

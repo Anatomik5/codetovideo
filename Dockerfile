@@ -32,6 +32,7 @@ RUN set -eux; \
 COPY src ./src
 COPY scripts/demo-pipeline.ts scripts/exec-silent.ts scripts/export-srt.ts scripts/media-tools.ts ./scripts/
 COPY examples ./examples
+COPY app/session-store.cjs ./app/
 
 VOLUME ["/data"]
 

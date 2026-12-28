@@ -5,7 +5,10 @@ const path = require("node:path");
 const assert = require("node:assert/strict");
 
 async function smoke() {
-  const profile = path.resolve("build", "voice-runtime");
+  fs.mkdirSync("build", {recursive:true});
+  const profile = process.argv.includes("--fresh") ? fs.mkdtempSync(path.resolve("build","voice-smoke-")) :
+    path.resolve("build", "voice-runtime");
+  console.log("Voice test profile",profile);
   const dir = path.join(profile, "out", "sessions", "voice-test");
   fs.mkdirSync(dir, {recursive:true});
   fs.copyFileSync("docs/demo.mp4", path.join(dir, "final.mp4"));
@@ -18,7 +21,8 @@ async function smoke() {
     linux: process.arch === "arm64" ? "linux-arm64-unpacked/codetovideo" : "linux-unpacked/codetovideo",
     darwin: (process.arch === "arm64" ? "mac-arm64" : "mac") + "/CodeToVideo.app/Contents/MacOS/CodeToVideo",
   };
-  const binary = process.argv[2] === "--packaged" ? path.join("dist/desktop",targets[process.platform]) : process.argv[2];
+  const target = process.argv.slice(2).find(arg => arg !== "--fresh");
+  const binary = target === "--packaged" ? path.join("dist/desktop",targets[process.platform]) : target;
   const app = await _electron.launch({
     executablePath: binary ? path.resolve(binary) : require("electron"),
     args: ["--user-data-dir=" + profile, ...(binary ? [] : ["."])],

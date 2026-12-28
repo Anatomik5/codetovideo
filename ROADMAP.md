@@ -4,8 +4,8 @@ CTV works end to end on the author's machine, with a small local model, on one r
 
 ## Weak spots (please help us find more)
 
-- 🙋 **Only tested on Windows 11.** The unit tests pass on macOS and Linux (contributor runs, #12 and #17), but the full pipeline (browser, recording, rendering, desktop app) has not been run on macOS or Linux yet. Reports welcome ([#1](https://github.com/Anatomik5/codetovideo/issues/1)).
-- 🙋 **Only a handful of apps tried.** One real Next.js + FastAPI wizard and the bundled `hello-wizard`. Logins, multi-tab apps, drag-and-drop, canvas apps, iframes and shadow DOM are likely to defeat the agent. It stops with a `stopReason` instead of looping, but that is not the same as working.
+- **Windows x64 is the current desktop target.** Earlier Linux checks used WSL. Native Linux and macOS desktop verification remain open ([#1](https://github.com/Anatomik5/codetovideo/issues/1)).
+- 🙋 **Only a handful of apps tried.** Coverage includes the [ten sample workflows](tests/beta/README.md) and a Next.js + FastAPI wizard. Logins, multi-tab apps, drag-and-drop, canvas apps, iframes and shadow DOM are likely to defeat the agent. It stops with a `stopReason` instead of looping, but that is not the same as working.
 - **Pacing varies a lot between models** when the prompt does not ask for one ([#16](https://github.com/Anatomik5/codetovideo/issues/16)).
 - 🙋 **Small-model quality.** A 4B model produces serviceable plans but often generic captions, a mediocre scene split and sparse background drawings. Prompts and validators could be much better.
 - **Button-role detection costs LLM latency** (cached per label; the first screen is classified in an unrecorded warm-up pass). A faster or non-LLM signal would help, as long as it stays language-free.
@@ -19,7 +19,7 @@ CTV works end to end on the author's machine, with a small local model, on one r
 - ✅ **Subtitles:** `.srt` and `.vtt` with readable, proportionally timed cues are done (thanks Dathinel, #7 and #10). Possible next step: burn-in captions as an option.
 - 🙋 **More promo templates** with different camera movements and transitions.
 - 🙋 **Packaging:** [build and test](docs/desktop-build.md) the unsigned desktop packages, especially on macOS and Linux.
-- 🙋 **Docker image** that runs the pipeline headless with a local model sidecar.
+- The [headless Docker CLI](docs/docker.md) uses a separate model endpoint. A model sidecar remains an option.
 - ✅ **Unit tests for scene planning, the partial-render planner and scene editing** (thanks TONstories, #12, and avaldivieso-meraki, #17).
 - [Local voice-over](docs/narration.md) is available in English and Russian. Help test timing, language coverage and native packaging (#9).
 - **Better scene planning from a user's own storyboard** (a Markdown outline instead of one prompt).

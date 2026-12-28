@@ -41,12 +41,13 @@ export type DirectorProps = {
   introLine: string;
   outroLine: string;
   storyBeats?: StoryBeat[];
-  sceneTimings?: { startSec: number; endSec: number }[];
+  sceneTimings?: { startSec: number; endSec: number; cueSec?: number }[];
   aspect?: import("./video-size").Aspect;
   /** Short edge in pixels. The original property name is kept for saved sessions. */
   outHeight?: number;
   /** File name (inside public/) of the assembled UI capture for this render. */
   uiVideoFile?: string;
+  frameDir?: string;
   uploadName?: string;
   repoSummary?: string;
   /** "demo" (walkthrough) or "promo" (corporate ad). */
@@ -307,6 +308,8 @@ export const DynamicDemoScene: React.FC<DirectorProps> = (props) => {
     }
   }
   const activeBeat = beats[activeIndex];
+  const timing = timings?.[activeIndex];
+  const showCaption = !timing || localUiSec >= timing.startSec + (timing.cueSec ?? 0);
   const stopReason = props.stopReason || "";
 
   const settle = interpolate(localUiSec, [0, 2.0], [1, 0], {
@@ -431,7 +434,7 @@ export const DynamicDemoScene: React.FC<DirectorProps> = (props) => {
                 {props.videoTitle}
               </span>
             </div>
-            <span style={{ fontSize: 13, color: mutedColor, fontWeight: 700 }}>{props.displayUrl}</span>
+            <span style={{ fontSize: 13, color: mutedColor, fontWeight: 700 }}>{props.displayUrl || props.repoName}</span>
           </div>
 
           <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", perspective: settle > 0 ? 1400 : undefined }}>
@@ -464,16 +467,17 @@ export const DynamicDemoScene: React.FC<DirectorProps> = (props) => {
                 <div style={{ width: 10, height: 10, borderRadius: "50%", backgroundColor: "#ff5f57" }} />
                 <div style={{ width: 10, height: 10, borderRadius: "50%", backgroundColor: "#febc2e" }} />
                 <div style={{ width: 10, height: 10, borderRadius: "50%", backgroundColor: "#28c840" }} />
-                <div style={{ marginLeft: 12, fontSize: 12, color: mutedColor, fontWeight: 600 }}>{props.displayUrl}</div>
+                <div style={{ marginLeft: 12, fontSize: 12, color: mutedColor, fontWeight: 600 }}>{props.displayUrl || props.repoName}</div>
               </div>
 
               <div style={{ flex: 1, position: "relative", overflow: "hidden" }}>
-                <OffthreadVideo
+                {props.frameDir ? <Img src={staticFile(`${props.frameDir}/${frame - uiStart}.png`)}
+                  style={{width:"100%",height:"100%",objectFit:"cover",display:"block"}} /> : <OffthreadVideo
                   src={staticFile(props.uiVideoFile || "ui-capture.mp4")}
                   endAt={uiFrames}
                   muted
                   style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
-                />
+                />}
               </div>
             </div>
           </div>
@@ -491,7 +495,7 @@ export const DynamicDemoScene: React.FC<DirectorProps> = (props) => {
               justifyContent: "space-between",
             }}
           >
-            <span style={{ fontSize: 22, fontWeight: 700, color: textColor }}>{activeBeat?.caption || ""}</span>
+            <span style={{ fontSize: 22, fontWeight: 700, color: textColor }}>{showCaption && activeBeat?.caption}</span>
             <span style={{ fontSize: 12, color: accentInk, fontWeight: 800, letterSpacing: "0.12em" }}>
               {activeIndex + 1} / {beatCount}
             </span>

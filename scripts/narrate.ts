@@ -6,7 +6,7 @@ import {execFileSilentSync} from "./exec-silent";
 import {writeSubtitles} from "./export-srt";
 import {findBinary} from "./media-tools";
 
-type Scene = {title: string; caption: string; startSec: number; endSec: number};
+type Scene = {title: string; caption: string; startSec: number; endSec: number; cueSec?: number};
 type Timeline = {introSec: number; scenes: Scene[]};
 const fps = 30;
 
@@ -14,6 +14,15 @@ export function planNarration(source: Timeline, durations: number[]) {
   if (!source.scenes.length || source.scenes.length !== durations.length ||
       !Number.isFinite(source.introSec) || source.introSec < 0) throw new Error("Invalid narration timeline");
   let offset = 0;
+  let held = 0;
+  const pauses: {start:number; end:number}[] = [];
+  function compact(start:number, end:number) {
+    // Keep short pauses intact. Sample longer silent stretches at twice the speed.
+    if (end - start <= fps * 1.5) return;
+    const origin = Math.round(source.introSec * fps) + held;
+    pauses.push({start:start + origin, end:end + origin});
+    offset -= Math.floor((end - start) / 2);
+  }
   let previous = 0;
   const scenes = source.scenes.map(({title, caption, startSec, endSec}, i) => {
     const start = Math.round(startSec * fps);
@@ -22,19 +31,28 @@ export function planNarration(source: Timeline, durations: number[]) {
     if (![start, end, speech].every(Number.isFinite) || start < previous || end <= start || speech < 0)
       throw new Error(`Invalid timing at scene ${i+1}`);
     previous = end;
-    const hold = Math.max(0, Math.ceil(speech * fps) - (end - start));
-    const from = start + offset;
+    const cue = Math.round((source.scenes[i].cueSec ?? 0) * fps);
+    if (!Number.isFinite(cue) || cue < 0 || cue >= end - start) throw Error("Invalid narration cue");
+    const hold = Math.max(0, Math.ceil(speech * fps) + cue - (end - start));
+    const paced = source.scenes[i].cueSec !== undefined && speech > 0;
+    if (paced) compact(start, start + cue);
+    const from = start + offset + cue;
+    if (paced) compact(start + cue + Math.ceil(speech * fps), end);
     offset += hold;
+    held += hold;
     return {title, caption, startSec: from / fps, endSec: (end + offset) / fps,
       cut: Math.round(source.introSec * fps) + end, hold, speech};
   });
-  return {introSec: source.introSec, scenes};
+  return {introSec: source.introSec, scenes, pauses, frameDelta:offset};
 }
 
 // Split only at extended boundaries. Preserve the intro, intervening gaps and outro.
 export function videoFilters(timeline: ReturnType<typeof planNarration>) {
   const cuts = timeline.scenes.filter(s => s.hold > 0);
-  if (!cuts.length) return [];
+  const speed = timeline.pauses.map(({start,end}) =>
+    `between(n,${start},${end - 1})*mod(n-${start},2)`).join("+");
+  const retime = `select='not(${speed})',setpts=N/(${fps}*TB)[v]`;
+  if (!cuts.length) return speed ? ["[0:v]" + retime] : [];
   const count = cuts.length + 1;
   const labels = (prefix: string) => Array.from({length: count}, (_, i) => `[${prefix}${i}]`).join("");
   const filters = [`[0:v]split=${count}${labels("in")}`];
@@ -45,7 +63,7 @@ export function videoFilters(timeline: ReturnType<typeof planNarration>) {
     filters.push(`[in${i}]trim=start_frame=${start}${trim},setpts=PTS-STARTPTS${pad}[part${i}]`);
   }
   // Trimmed branches can carry overlapping timestamps into concat. Keep every held frame.
-  filters.push(`${labels("part")}concat=n=${count}:v=1:a=0,setpts=N/(${fps}*TB)[v]`);
+  filters.push(`${labels("part")}concat=n=${count}:v=1:a=0,` + (speed ? retime : `setpts=N/(${fps}*TB)[v]`));
   return filters;
 }
 
@@ -62,7 +80,45 @@ function duration(file: string) {
   return seconds;
 }
 
-export function narrate(argsIn = process.argv.slice(2)) {
+type Pronounce = (language:string, items:{token:string; context:string}[]) => Promise<unknown>;
+
+export async function prepareSpeech(lines:string[], speaker:string, pronounce?:Pronounce): Promise<string[]> {
+  const {packs} = require("./voices.cjs");
+  const lang = Object.keys(packs).find(key => packs[key].speakers.includes(speaker));
+  if (!lang) return lines;
+  const script = new Intl.Locale(lang).maximize().script;
+  const foreign = new RegExp("[^\\p{Script=" + script + "}\\p{M} ’'-]", "u");
+  const {toCardinal} = require("n2words/" + lang);
+  const percent = new Intl.NumberFormat(lang, {style:"unit", unit:"percent", unitDisplay:"long", maximumFractionDigits: 12});
+  lines = lines.map(line => line.replace(/-?\d+(?:[.,]\d+)?(?:[ \t]*%)?/g, token => {
+    const number = Number(token.replace(",", ".").replace("%", ""));
+    if (!Number.isFinite(number) || Math.abs(number) > Number.MAX_SAFE_INTEGER)
+      throw Error("Write large numbers in words for narration.");
+    const unit = token.endsWith("%") ? percent.formatToParts(number).find(p => p.type === "unit")?.value : "";
+    return [toCardinal(number), unit].filter(Boolean).join(" ");
+  }));
+  const pattern = /\p{L}[\p{L}\p{M}]*/gu;
+  const items: {token:string; context:string}[] = [];
+  const replacements = lines.map(line => Array.from(line.matchAll(pattern)).flatMap(m => {
+    const token = m[0];
+    if (!foreign.test(token) && !/^\p{Lu}{2,}$/u.test(token)) return [];
+    const start = m.index!;
+    const context = line.slice(Math.max(0,start-32),start+token.length+16);
+    const index = items.push({token: /^\p{Lu}{2,}$/u.test(token) ? Array.from(token).join(" ") : token, context}) - 1;
+    return [{start, end:start+token.length, index}];
+  }));
+  if (!items.length) return lines;
+  const convert = pronounce ?? (await import("./demo-pipeline")).readAloudTokens;
+  const words = await convert(packs[lang].language, items);
+  if (!Array.isArray(words) || words.length !== items.length ||
+      words.some(w => typeof w !== "string" || !/\p{L}/u.test(w) || w.length > 200 ||
+        foreign.test(w) || /^\p{Lu}{2,}$/u.test(w.trim())))
+    throw Error("Could not verify spoken forms. Spell out numbers and abbreviations in the script.");
+  return lines.map((line, i) => replacements[i].reverse().reduce((text, {start,end,index}) =>
+    text.slice(0,start) + words[index].trim() + text.slice(end), line));
+}
+
+export async function narrate(argsIn = process.argv.slice(2)) {
   const {values, positionals} = parseArgs({args:argsIn, allowPositionals:true, options:{
     script:{type:"string"}, model:{type:"string"}, piper:{type:"string"},
     silero:{type:"string"}, python:{type:"string"}
@@ -92,8 +148,9 @@ export function narrate(argsIn = process.argv.slice(2)) {
   const voice = createHash("sha256").update(engine).update(run(engine, ["--version"])).update(fs.readFileSync(model))
     .update(values.silero || "piper").update(fs.readFileSync(values.silero ? adapter : model + ".json")).digest("hex");
   const pending = new Map<string, {text: string; file: string}>();
-  const audio = source.scenes.map((scene, i) => {
-    const raw = scene.caption?.trim() || scene.title?.trim() || "";
+  const lines = source.scenes.map(scene => scene.caption?.trim() || scene.title?.trim() || "");
+  const spoken = values.silero ? await prepareSpeech(lines, values.silero) : lines;
+  const audio = spoken.map((raw, i) => {
     const text = values.silero
       ? raw.split(values.script ? /\r?\n/ : /(?<=[.!?])\s+/).map(line => line.trim()).filter(Boolean).join("\n")
       : raw.replace(/\s+/g," ");
@@ -133,7 +190,7 @@ export function narrate(argsIn = process.argv.slice(2)) {
     filters.push(`[${tracks.length}:a]adelay=${delay}:all=1[a${i}]`);
   });
   if (!tracks.length) throw new Error("No captions or titles to narrate.");
-  const length = total + timeline.scenes.reduce((n,s) => n+s.hold,0)/fps;
+  const length = total + timeline.frameDelta/fps;
   filters.push(`${tracks.join("")}amix=inputs=${tracks.length}:normalize=0,volume=0.85,apad,atrim=duration=${length}[audio]`);
   const target = path.join(output,"final.mp4");
   console.log("Mixing voice and video...");
@@ -150,4 +207,4 @@ export function narrate(argsIn = process.argv.slice(2)) {
   console.log(target);
 }
 
-if (require.main === module) narrate();
+if (require.main === module) narrate().catch(error => {console.error(error.message); process.exitCode = 1;});
