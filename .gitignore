@@ -17,6 +17,7 @@ public/*
 !/.gitignore
 !/.gitattributes
 !/.env.example
+!/.dockerignore
 
 # Only these Markdown documents are published from the repo root
 /*.md

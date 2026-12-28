@@ -84,7 +84,7 @@ To record your own app, enter its URL or select its project folder or launch fil
 npx ts-node scripts/demo-pipeline.ts --file examples/hello-wizard/server.js --upload examples/hello-wizard/sample.csv --model qwen3.5:4b --base-url http://localhost:11434/v1 --prompt "Show the full workflow from upload to export, in English"
 ```
 
-The CLI saves a silent MP4 by default. See [standalone narration](docs/narration.md#standalone-cli) to add speech to a rendered session.
+The CLI saves a silent MP4 by default. See [standalone narration](docs/narration.md#standalone-cli) to add speech to a rendered session, or [headless Docker CLI](docs/docker.md) to run it in a container.
 
 ### Your own app
 
@@ -292,7 +292,7 @@ scripts/bench-models.cjs   compares models on the same scenario (see Which model
 src/                       Remotion compositions: DynamicDemoScene (demo), PromoScene (promo)
 examples/hello-wizard/     tiny app to try CTV with
 tests/                     unit tests (npm test)
-docs/                      manual, architecture diagram, demo, benchmarks, translations
+docs/                      manual, Docker guide, architecture diagram, demo, benchmarks, translations
 out/sessions/              your saved sessions (git-ignored)
 ```
 
