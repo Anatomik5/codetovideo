@@ -4,6 +4,7 @@ All notable changes. Format loosely follows [Keep a Changelog](https://keepachan
 
 ## Unreleased
 
+- Desktop: the model, output folder, source, npm (only when the launch needs it) and voice are checked before a recording starts, each failure with a suggested fix and a **Check setup** button to retry (#45).
 - Narration spells numbers correctly: grouped thousands, ranges, versions, clock times, ordinals and codes with leading zeros no longer change value or run into nearby words. Grammatical agreement is still not adjusted (#30).
 
 ## 0.3.0-alpha.1

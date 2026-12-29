@@ -55,6 +55,10 @@
   .scene .n { color: var(--accent); font-weight: 800; width: 18px; }
   .scene .t { font-weight: 700; } .scene .c { color: var(--muted); font-size: 12px; }
   .wrap .wrap { width: 100%; margin: 0; }
+  #setupList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  #setupList li { border-left: 3px solid var(--ok); padding-left: 10px; overflow-wrap: anywhere; }
+  #setupList li.warn { border-color: var(--accent); }
+  #setupList li.fail { border-color: var(--danger); }
   .hidden { display: none !important; }
 </style>
 </head>
@@ -193,6 +197,16 @@
     </section>
   </div>
 
+  <!-- Setup check -->
+  <section id="setup">
+    <div class="row" style="align-items:center;justify-content:space-between">
+      <h2>Setup</h2>
+      <button class="btn" id="checkSetup">Check setup</button>
+    </div>
+    <div class="hint" id="setupSummary" role="status">The model, output folder, source and voice are checked before each recording.</div>
+    <ul id="setupList"></ul>
+  </section>
+
   <!-- Output -->
   <section id="outputSec">
     <div class="row" style="align-items:center;justify-content:space-between">
@@ -273,9 +287,36 @@ async function updateVoice() {
     ready ? "Ready offline. Match the voice to the caption language. Spell out numbers and percentages in captions so the voice reads them aloud." :
     "Install both voices for this language. The first download includes Python, CPU speech tools and FFmpeg (about 400–500 MB).";
 }
+// Shows the result of each check and returns false when something would stop the recording.
+async function runSetupCheck(mode, cfg) {
+  $("setupList").innerHTML = "";
+  $("setupSummary").textContent = "Checking setup…";
+  const checks = await window.ctv.checkSetup({ mode, cfg });
+  const words = { ok: "OK", warn: "Check", fail: "Fix" };
+  for (const c of checks) {
+    const li = document.createElement("li");
+    li.className = c.status;
+    const title = document.createElement("strong");
+    title.textContent = words[c.status] + " · " + c.label;
+    const detail = document.createElement("div");
+    detail.textContent = c.detail;
+    li.append(title, detail);
+    if (c.fix) {
+      const fix = document.createElement("div");
+      fix.className = "hint";
+      fix.textContent = c.fix;
+      li.appendChild(fix);
+    }
+    $("setupList").appendChild(li);
+  }
+  const failed = checks.filter((c) => c.status === "fail").length;
+  $("setupSummary").textContent = failed ? "Fix the items marked below, then check again." :
+    checks.some((c) => c.status === "warn") ? "Ready to record, with notes below." : "Ready to record.";
+  return !failed;
+}
 function setBusy(b) {
   busy = b;
-  for (const id of ["generate", "applyEdit", "rerender", "voice", "install", "preview", "voiceApply", "subs"]) $(id).disabled = b;
+  for (const id of ["generate", "applyEdit", "rerender", "voice", "install", "preview", "voiceApply", "subs", "checkSetup"]) $(id).disabled = b;
   $("stop").classList.toggle("hidden", !b);
   $("stop").disabled = false;
   $("reviewCapture").disabled = b;
@@ -336,8 +377,6 @@ function appendLog(t) { const l = $("log"); l.textContent += t; l.scrollTop = l.
 async function start(mode) {
   if (busy) return;
   const cfg = settings();
-  if (["create","edit"].includes(mode) && !cfg.model.trim()) return setStatus("err", "Enter a model name");
-  if (mode === "create" && !cfg.file.trim() && !cfg.url.trim()) return setStatus("err", "Choose a project or a URL");
   if (mode === "edit") {
     if (!selectedScene) return setStatus("err", "Select a scene");
     if (!$("editPrompt").value.trim()) return setStatus("err", "Describe the change");
@@ -350,6 +389,15 @@ async function start(mode) {
   setStatus("run", ({create:"Generating video…",install:"Installing voices…",preview:"Preparing sample…",voice:"Updating voice-over…"})[mode] || "Applying…");
   try {
     await save();
+    if (["create","edit"].includes(mode)) {
+      $("stop").classList.add("hidden");
+      if (!await runSetupCheck(mode, cfg)) {
+        setBusy(false);
+        setStatus("err", "Setup needs attention");
+        return $("setup").scrollIntoView({block:"nearest"});
+      }
+      $("stop").classList.remove("hidden");
+    }
     const r = await window.ctv.run({ mode, cfg });
     if (!r.ok) { setBusy(false); setStatus("err", r.error); }
   } catch (e) { setBusy(false); setStatus("err", e.message); }
@@ -386,6 +434,14 @@ $("pickFolder").onclick = async () => { const [p] = await window.ctv.pick("folde
 $("pickFile").onclick = async () => { const [p] = await window.ctv.pick("file"); if (p) { $("file").value = p; save(); } };
 $("addUpload").onclick = async () => { const ps = await window.ctv.pick("files"); uploads.push(...ps); renderUploads(); save(); };
 $("generate").onclick = () => start("create");
+$("checkSetup").onclick = async () => {
+  if (busy) return;
+  setBusy(true);
+  $("stop").classList.add("hidden");
+  try { await runSetupCheck($("tab-edit").classList.contains("on") ? "edit" : "create", settings()); }
+  catch (error) { $("setupSummary").textContent = error.message; }
+  finally { setBusy(false); }
+};
 $("voice").onchange = () => { $("sample").pause(); $("sample").classList.add("hidden"); save(); updateVoice(); };
 $("preview").onclick = () => start("preview");
 $("install").onclick = () => start("install");

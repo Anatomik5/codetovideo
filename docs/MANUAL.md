@@ -48,7 +48,7 @@ For Ollama the model list fills in by itself. If Ollama is not running, CTV star
 
    **Quality** — sets the shorter edge from 480 to 2160 pixels. At 1080p, portrait produces 1080×1920 and square produces 1080×1080.
 4. **Prompt** — describe the video (see tips below).
-5. Press **Generate video**. Watch the **Log**; a ~1-minute video takes several minutes. **Stop** cancels.
+5. Press **Generate video**. CTV first checks the model, output folder, source and voice; anything that would stop the recording is listed under **Setup** with a fix. **Check setup** repeats the checks. Watch the **Log**; a ~1-minute video takes several minutes. **Stop** cancels.
 
 The finished video appears in **Output**; **Show in folder** opens its location. To save subtitles, choose **SRT** or **WebVTT** next to the button and press **Export subtitles** (both files are also kept as `final.srt` / `final.vtt` in the session folder).
 

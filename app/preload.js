@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld("ctv", {
   voiceReady: (speaker) => ipcRenderer.invoke("voice:ready", speaker),
   mediaUrl: (file) => ipcRenderer.invoke("media:url", file),
   run: (req) => ipcRenderer.invoke("run:start", req),
+  checkSetup: (req) => ipcRenderer.invoke("setup:check", req),
   stop: () => ipcRenderer.invoke("run:stop"),
   reveal: (p) => ipcRenderer.invoke("shell:reveal", p),
   exportSubtitles: (saveTo, format) => ipcRenderer.invoke("subtitles:export", saveTo, format),

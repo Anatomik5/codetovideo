@@ -4,6 +4,7 @@ const path = require("path");
 const fs = require("fs");
 const { pathToFileURL } = require("node:url");
 const {loadSettings,saveSettings} = require("./settings.cjs");
+const {checkSetup} = require("./preflight.cjs");
 const { spawn: rawSpawn } = require("child_process");
 
 // Every child process is spawned hidden (windowsHide) so no console window ever appears on Windows.
@@ -115,6 +116,13 @@ function outputDir(dir) {
   return dir;
 }
 
+ipcMain.handle("setup:check", (_e, req) => checkSetup(req.cfg || {}, {
+  mode: req.mode,
+  outputDir: SESSIONS,
+  voiceReady: (speaker) => {
+    try { return Boolean(runtime(VOICES, speaker)); } catch { return false; }
+  },
+}));
 ipcMain.handle("voice:ready", (_e, speaker) => Boolean(runtime(VOICES, speaker)));
 ipcMain.handle("media:url", (_e, file) => pathToFileURL(file).href);
 ipcMain.handle("session:get", () => {
