@@ -2,6 +2,10 @@
 
 All notable changes. Format loosely follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/) (pre-1.0: anything may change).
 
+## Unreleased
+
+- Narration spells numbers correctly: grouped thousands, ranges, versions, clock times, ordinals and codes with leading zeros no longer change value or run into nearby words. Grammatical agreement is still not adjusted (#30).
+
 ## 0.3.0-alpha.1
 
 - Prepare an unsigned Windows x64 ZIP and a [headless Docker CLI](docs/docker.md) for a separate model server.

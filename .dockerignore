@@ -1,20 +1,14 @@
 # Keep VCS metadata, local tools, credentials, recordings, and model weights out of the image.
-.git
-.github
-.vscode
-.idea
-.agents
-.claude
-.codex
-AGENTS.md
-CLAUDE.md
+# Hidden files and folders: VCS metadata, editor and tool settings, env files.
+.*
+**/.*
+*.md
+!THIRD_PARTY.md
 node_modules
 dist
 build
 out
 public
-.env
-.env.*
 *.mp4
 *.srt
 *.vtt

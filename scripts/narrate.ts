@@ -80,6 +80,46 @@ function duration(file: string) {
   return seconds;
 }
 
+// Spell out digits before synthesis. Separators, unit names and number words come from
+// Intl and n2words; grammatical agreement with the surrounding sentence is not attempted.
+function numberSpeller(lang: string) {
+  const {toCardinal, toOrdinal} = require("n2words/" + lang);
+  const percent = new Intl.NumberFormat(lang, {style:"unit", unit:"percent", unitDisplay:"long", maximumFractionDigits: 12});
+  const parts = new Intl.NumberFormat(lang).formatToParts(1234567.8);
+  const separator = (type: string) => parts.find(p => p.type === type)!.value;
+  const group = /\s/.test(separator("group")) ? "[ \\u00a0\\u202f]" : "[" + separator("group") + "]";
+  const decimal = separator("decimal") === "," ? "[.,]" : "[" + separator("decimal") + "]";
+  const one: string = toCardinal(1);
+  const point: string = toCardinal("1.1").slice(one.length, -one.length).trim();
+  const number = new RegExp("(?<sign>(?<![\\p{L}\\p{N}])[-−])?(?<int>\\d{1,3}(?:" + group + "\\d{3})+(?!\\d)|\\d+)" +
+    "(?:" + decimal + "(?<frac>\\d+))?(?<pct>[ \\t]*%)?(?<tail>\\p{L}+)?", "gu");
+  const spell = (digits: string): string => {
+    if (Math.abs(Number(digits)) > Number.MAX_SAFE_INTEGER) throw Error("Write large numbers in words for narration.");
+    // Codes and clock minutes such as 007 or 05 are read digit by digit.
+    if (/^0\d+$/.test(digits)) return Array.from(digits, d => toCardinal(Number(d))).join(" ");
+    return toCardinal(digits);
+  };
+  return (line: string) => line
+    .replace(/(?<=\p{L})(?=\d)/gu, " ")
+    .replace(/(?<=\d)[-–—](?=\d)/g, " – ")
+    .replace(/(?<=\d):(?=\d)/g, " ")
+    .replace(/\d+(?:\.\d+){2,}/g, version => version.split(".").map(spell).join(" " + point + " "))
+    .replace(number, (...match) => {
+      const {sign, int, frac, pct, tail} = match.at(-1) as Record<string, string | undefined>;
+      const digits = (sign ? "-" : "") + int!.replace(/\D/g, "") + (frac ? "." + frac : "");
+      let words = spell(digits);
+      const unit = pct ? percent.formatToParts(Number(digits)).find(p => p.type === "unit")?.value : "";
+      if (unit) words += " " + unit;
+      if (!tail) return words;
+      // "3rd": the suffix is an ordinal marker when the ordinal word ends with it.
+      if (!sign && !frac && !pct && tail.length === 2) {
+        const ordinal: string = toOrdinal(Number(digits));
+        if (ordinal.endsWith(tail.toLowerCase())) return ordinal;
+      }
+      return words + " " + tail;
+    });
+}
+
 type Pronounce = (language:string, items:{token:string; context:string}[]) => Promise<unknown>;
 
 export async function prepareSpeech(lines:string[], speaker:string, pronounce?:Pronounce): Promise<string[]> {
@@ -88,15 +128,7 @@ export async function prepareSpeech(lines:string[], speaker:string, pronounce?:P
   if (!lang) return lines;
   const script = new Intl.Locale(lang).maximize().script;
   const foreign = new RegExp("[^\\p{Script=" + script + "}\\p{M} ’'-]", "u");
-  const {toCardinal} = require("n2words/" + lang);
-  const percent = new Intl.NumberFormat(lang, {style:"unit", unit:"percent", unitDisplay:"long", maximumFractionDigits: 12});
-  lines = lines.map(line => line.replace(/-?\d+(?:[.,]\d+)?(?:[ \t]*%)?/g, token => {
-    const number = Number(token.replace(",", ".").replace("%", ""));
-    if (!Number.isFinite(number) || Math.abs(number) > Number.MAX_SAFE_INTEGER)
-      throw Error("Write large numbers in words for narration.");
-    const unit = token.endsWith("%") ? percent.formatToParts(number).find(p => p.type === "unit")?.value : "";
-    return [toCardinal(number), unit].filter(Boolean).join(" ");
-  }));
+  lines = lines.map(numberSpeller(lang));
   const pattern = /\p{L}[\p{L}\p{M}]*/gu;
   const items: {token:string; context:string}[] = [];
   const replacements = lines.map(line => Array.from(line.matchAll(pattern)).flatMap(m => {

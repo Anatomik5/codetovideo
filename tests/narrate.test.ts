@@ -54,6 +54,21 @@ test("voice preparation only replaces matched tokens and preserves caption text"
     await assert.rejects(prepareSpeech(["CSV"], "xenia", async () => bad));
 });
 
+test("numbers keep their value when spelled for speech", async () => {
+  const say = async (voice:string, line:string) => (await prepareSpeech([line], voice, async (_, items) => items.map(() => "x")))[0];
+  for (const [line, spoken] of [
+    ["Over 1,000 users", "Over one thousand users"],
+    ["Pick 5-10 items", "Pick five – ten items"],
+    ["It is -5 now", "It is minus five now"],
+    ["Version 2.5.1", "Version two point five point one"],
+    ["Open at 10:30", "Open at ten thirty"],
+    ["The 3rd row", "The third row"],
+    ["Code 007", "Code zero zero seven"],
+  ]) assert.equal(await say("en_10", line), spoken);
+  assert.equal(await say("xenia", "1 000 строк"), "одна тысяча строк");
+  assert.equal(await say("xenia", "диапазон 5-10"), "диапазон пять – десять");
+});
+
 test("fractional holds round up and accumulate at original cut points", () => {
   const timeline = planNarration(source,[2.001,3]);
   assert.deepEqual(timeline.scenes.map(s => [s.cut,s.hold]), [[108,1],[168,30]]);
