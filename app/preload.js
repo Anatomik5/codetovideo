@@ -14,5 +14,6 @@ contextBridge.exposeInMainWorld("ctv", {
   reveal: (p) => ipcRenderer.invoke("shell:reveal", p),
   exportSubtitles: (saveTo, format) => ipcRenderer.invoke("subtitles:export", saveTo, format),
   onLog: (cb) => ipcRenderer.on("run:log", (_e, line) => cb(line)),
+  onStage: (cb) => ipcRenderer.on("run:stage", (_e, event) => cb(event)),
   onDone: (cb) => ipcRenderer.on("run:done", (_e, info) => cb(info)),
 });

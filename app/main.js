@@ -256,6 +256,7 @@ ipcMain.handle("run:start", (_e, req) => {
   send(`> ${req.mode}  ${speaker || ""}\n`);
   const onData = (buf) => send(buf.toString().replace(/\x1b\[[0-9;]*[A-Za-z]/g, ""));
   let capture = null;
+  const stage = (message) => { if (win && !win.isDestroyed()) win.webContents.send("run:stage", message); };
   function done(code, result = {}) {
     const status = cancelling ? "cancelled" : code !== 0 ? "failed" : capture?.status || "ok";
     const stopReason = capture?.stopReason || null;
@@ -278,6 +279,7 @@ ipcMain.handle("run:start", (_e, req) => {
     });
     if (argv === args) job.on("message", message => {
       if (message?.type === "capture-result") capture = message;
+      if (message?.type === "stage") stage(message);
     });
     job.stdout.on("data", onData);
     job.stderr.on("data", onData);
@@ -298,6 +300,7 @@ ipcMain.handle("run:start", (_e, req) => {
       return done(0, {outPath:video});
     }
     send("Preparing local narration...\n");
+    stage({stage: "narration"});
     launch([...voiceArgs, dir], () => {
       fs.writeFileSync(marker, JSON.stringify({voice:speaker, source:fs.statSync(video).mtimeMs}));
       done(0, {outPath:path.join(dir, "narrated", "final.mp4")});

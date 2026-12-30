@@ -59,6 +59,15 @@
   #setupList li { border-left: 3px solid var(--ok); padding-left: 10px; overflow-wrap: anywhere; }
   #setupList li.warn { border-color: var(--accent); }
   #setupList li.fail { border-color: var(--danger); }
+  #stages { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+  #stages li { border: 1px solid var(--line); border-radius: 999px; padding: 3px 11px; font-size: 12px; color: var(--muted); }
+  #stages li.active { border-color: var(--accent); color: var(--text); }
+  #stages li.done { border-color: var(--ok); color: var(--text); }
+  #stages li.partial, #stages li.cancelled { border-color: var(--accent); color: var(--text); }
+  #stages li.failed { border-color: var(--danger); color: var(--danger); font-weight: 700; }
+  #stages li.skipped { opacity: .55; }
+  #failure { border-left: 3px solid var(--danger); padding: 4px 12px; }
+  #failure p { margin: 0 0 8px; }
   .hidden { display: none !important; }
 </style>
 </head>
@@ -214,6 +223,11 @@
       <div class="status" role="status"><span class="dot" id="dot"></span><span id="statusText">Idle</span></div>
       <button class="btn danger hidden" id="stop">Stop</button>
     </div>
+    <ol id="stages" class="hidden" aria-label="Run stages"></ol>
+    <div id="failure" class="hidden" role="alert">
+      <p id="failureText"></p>
+      <button id="retry" class="btn">Retry</button>
+    </div>
     <div id="partial" class="hidden" role="status">
       <strong>Recording ended early. The video below is incomplete.</strong>
       <div id="stopReason"></div>
@@ -221,12 +235,13 @@
     </div>
     <video id="player" controls class="hidden"></video>
     <div class="row hidden" id="outActions" style="align-items:center"><button class="btn" id="reveal">Show in folder</button><select id="subtitleFormat" aria-label="Subtitle format"><option value="srt">SRT</option><option value="vtt">WebVTT</option></select><button class="btn" id="subs">Export subtitles</button><span class="hint" id="outStatus"></span></div>
-    <details open><summary>Log</summary><pre id="log"></pre></details>
+    <details id="logBox"><summary>Log</summary><pre id="log"></pre></details>
   </section>
 
 </div>
 </main>
 
+<script src="stages.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const PRESETS = {
@@ -242,6 +257,9 @@ let uploads = [];
 let selectedScene = null;
 let lastOut = null;
 let busy = false;
+let stages = [];
+let lastMode = null;
+let logOpenedByFailure = false;
 
 function settings() {
   return {
@@ -314,9 +332,28 @@ async function runSetupCheck(mode, cfg) {
     checks.some((c) => c.status === "warn") ? "Ready to record, with notes below." : "Ready to record.";
   return !failed;
 }
+const STAGE_NOTE = { done: "done", skipped: "skipped", failed: "failed", partial: "stopped early", cancelled: "cancelled" };
+function renderStages(next) {
+  stages = next;
+  $("stages").classList.toggle("hidden", !stages.length);
+  $("stages").innerHTML = "";
+  for (const s of stages) {
+    const li = document.createElement("li");
+    li.className = s.status;
+    if (s.status === "active") li.setAttribute("aria-current", "step");
+    const note = s.status === "active" ? (s.percent === null ? "…" : " " + s.percent + "%") :
+      STAGE_NOTE[s.status] ? " · " + STAGE_NOTE[s.status] : "";
+    li.textContent = s.label + note;
+    $("stages").appendChild(li);
+  }
+  const advice = window.ctvStages.failureAdvice(stages);
+  $("failureText").textContent = advice && lastOut ? advice + " The video below is from an earlier run." : advice;
+  $("failure").classList.toggle("hidden", !advice);
+  if (advice && !$("logBox").open) { $("logBox").open = true; logOpenedByFailure = true; }
+}
 function setBusy(b) {
   busy = b;
-  for (const id of ["generate", "applyEdit", "rerender", "voice", "install", "preview", "voiceApply", "subs", "checkSetup"]) $(id).disabled = b;
+  for (const id of ["generate", "applyEdit", "rerender", "voice", "install", "preview", "voiceApply", "subs", "checkSetup", "retry"]) $(id).disabled = b;
   $("stop").classList.toggle("hidden", !b);
   $("stop").disabled = false;
   $("reviewCapture").disabled = b;
@@ -383,6 +420,11 @@ async function start(mode) {
     cfg.editScene = selectedScene; cfg.editPrompt = $("editPrompt").value;
   }
   $("log").textContent = "";
+  lastMode = mode;
+  renderStages([]);
+  // Nothing from the previous run may look like part of this one.
+  showCaptureWarning("");
+  if (logOpenedByFailure) { $("logBox").open = false; logOpenedByFailure = false; }
   $("sample").pause();
   $("player").pause();
   setBusy(true);
@@ -398,18 +440,23 @@ async function start(mode) {
       }
       $("stop").classList.remove("hidden");
     }
+    renderStages(window.ctvStages.start(mode, cfg.voice));
     const r = await window.ctv.run({ mode, cfg });
-    if (!r.ok) { setBusy(false); setStatus("err", r.error); }
+    if (!r.ok) { setBusy(false); renderStages([]); setStatus("err", r.error); }
   } catch (e) { setBusy(false); setStatus("err", e.message); }
 }
 
 window.ctv.onLog(appendLog);
+window.ctv.onStage((event) => renderStages(window.ctvStages.advance(stages, event)));
 window.ctv.onDone(async (info) => {
   setBusy(false);
+  renderStages(window.ctvStages.finish(stages, info.status === "cancelled" ? "cancelled" :
+    info.status === "failed" || info.code !== 0 ? "failed" : info.status));
   updateVoice();
   if (info.status === "cancelled") return setStatus("", "Cancelled");
   if (info.status === "failed" || info.code !== 0) {
     setStatus("err", "Failed — see log");
+    if (!$("logBox").open) { $("logBox").open = true; logOpenedByFailure = true; }
     return loadScenes();
   }
   if (info.status === "stopped") {
@@ -459,6 +506,7 @@ $("reviewCapture").onclick = () => {
   $("prompt").focus();
   $("prompt").scrollIntoView({block:"center"});
 };
+$("retry").onclick = () => lastMode && start(lastMode);
 $("reveal").onclick = () => lastOut && window.ctv.reveal(lastOut);
 $("subs").onclick = async () => {
   $("outStatus").textContent = "";

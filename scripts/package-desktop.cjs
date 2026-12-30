@@ -38,7 +38,7 @@ async function packageDesktop() {
   const node = desktopNode();
   fs.writeFileSync(path.join(shell, "package.json"),
     JSON.stringify({ name, version, main, description, author, license, homepage }));
-  const shellFiles = ["app/main.js", "app/preload.js", "app/index.html", "app/settings.cjs", "app/preflight.cjs"];
+  const shellFiles = ["app/main.js", "app/preload.js", "app/index.html", "app/settings.cjs", "app/preflight.cjs", "app/stages.js"];
   for (const file of shellFiles) {
     fs.cpSync(path.join(root, file), path.join(shell, file));
   }

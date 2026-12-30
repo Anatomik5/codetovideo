@@ -75,11 +75,18 @@ const execSilentAsync = (cmd: string, opts: any = {}) =>
 /** Run a binary directly (no shell) asynchronously and silently. */
 const execFileSilentAsync = (file: string, args: string[], opts: any = {}) =>
   new Promise<{ stdout: string; stderr: string }>((resolve, reject) => {
-    rawExecFile(file, args, { windowsHide: true, ...opts }, (err, stdout, stderr) => {
+    const {onStdout, ...options} = opts;
+    const child = rawExecFile(file, args, { windowsHide: true, ...options }, (err, stdout, stderr) => {
       if (err) reject(Object.assign(err, { stdout, stderr }));
       else resolve({ stdout: String(stdout), stderr: String(stderr) });
     });
+    if (onStdout) child.stdout?.on("data", (chunk) => onStdout(String(chunk)));
   });
+
+/** Tells the desktop app which stage is running; `done`/`total` only where progress is measured. */
+function reportStage(stage: "planning" | "launch" | "capture" | "render" | "export", done?: number, total?: number) {
+  if (process.env.CTV_DESKTOP === "1") process.send?.({type: "stage", stage, done, total});
+}
 
 /** Kill a whole process tree by pid (Windows: taskkill without a shell). */
 function killTreeSilent(pid: number) {
@@ -3158,7 +3165,15 @@ async function renderVideo(propsPath: string, outPath: string, concurrency = 4, 
   if (process.env.CTV_DATA_DIR) args.push(`--public-dir=${path.dirname(propsPath)}`, "--webpack-cache=false");
   if (frames) args.push(`--frames=${frames.from}-${frames.to}`);
   log("Render", `remotion render ${composition} ${path.basename(outPath)}${frames ? ` frames ${frames.from}-${frames.to}` : ""}`);
-  const { stdout, stderr } = await execFileSilentAsync(process.execPath, args, { maxBuffer: 64 * 1024 * 1024, timeout: 25 * 60 * 1000 });
+  reportStage("render");
+  const { stdout, stderr } = await execFileSilentAsync(process.execPath, args, {
+    maxBuffer: 64 * 1024 * 1024,
+    timeout: 25 * 60 * 1000,
+    onStdout: (chunk: string) => {
+      const last = [...chunk.matchAll(/Rendered (\d+)\/(\d+)/g)].at(-1);
+      if (last) reportStage("render", Number(last[1]), Number(last[2]));
+    },
+  });
   if (stdout.trim()) console.log(stdout.trim().split(/\r?\n/).slice(-4).join("\n"));
   if (stderr.trim()) console.error(stderr.trim().split(/\r?\n/).slice(-4).join("\n"));
 }
@@ -3823,6 +3838,7 @@ async function composeAndRender(
       if (frameDir) fs.rmSync(frameDir, {recursive:true, force:true, maxRetries:3});
     }
   }
+  reportStage("export");
   writeSubtitles(sessionDir, manifest);
   const final = await probeVideoDuration(finalPath);
   const geometry = probeVideoGeometry(finalPath);
@@ -4098,6 +4114,7 @@ async function renderEdit(options: PipelineOptions, sessionDir: string, edit: Se
   if (hasEdit) {
     const scene = findScene(manifest, String(options.editScene));
     if (!editPrompt) throw new Error("--edit-scene requires --edit-prompt.");
+    reportStage("planning");
     const plannedPatch = await planSceneEdit(manifest, scene, editPrompt, !options.reRenderOnly);
     // Drop no-op fields so small models that echo unchanged values never trigger global re-renders.
     const patch = dropNoOpEditFields(plannedPatch, manifest);
@@ -4125,6 +4142,7 @@ async function renderEdit(options: PipelineOptions, sessionDir: string, edit: Se
       const sc = scene;
       const replay = manifest.scenes.slice(0, sc.index).flatMap((s) => s.actions);
       const launch = manifest.target.launch;
+      reportStage("launch");
       const app = await startTargetApp({
         explicitUrl: manifest.target.explicitUrl,
         launch,
@@ -4133,6 +4151,7 @@ async function renderEdit(options: PipelineOptions, sessionDir: string, edit: Se
       });
       try {
         const beat: StoryBeatPlan = { id: sc.id, title: sc.title, caption: sc.caption, targetGoal: `${sc.targetGoal}. Edit instruction: ${editPrompt}` };
+        reportStage("capture");
         const record = await recordWebUi({
           url: app.appUrl,
           prompt: `${manifest.prompt}\nRE-SHOOT of this single step only. Instruction: ${editPrompt}`,
@@ -4237,6 +4256,7 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
     );
   }
   log("LLM", `Model "${llm.model}" via ${llm.baseURL}`);
+  reportStage("planning");
   await ensureOllamaReady(llm.baseURL, llm.model);
 
   // Small local models need minutes to draw an SVG and rarely do it well: default them to the fast "motif" mode.
@@ -4273,9 +4293,11 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
   if (options.launchCommand && options.launchCommand.trim()) launch.launchCommand = options.launchCommand.trim();
   const uploads = resolveUploadPaths(options.uploadFiles || [], repoRoot);
 
+  reportStage("launch");
   const app = await startTargetApp({ explicitUrl, launch, repoRoot, port: options.port ?? null });
 
   try {
+    reportStage("capture");
     const record = await recordWebUi({
       url: app.appUrl,
       prompt: promptText,
